@@ -2,8 +2,8 @@
 title: "STATUS - Wizard Keeper"
 created: 2026-07-24
 modified: 2026-07-25
-version: 2.0
-author: Claude Fable 5 (claude-fable-5)
+version: 3.0
+author: Claude Sonnet 5 (claude-sonnet-5)
 tags:
 ---
 
@@ -19,10 +19,12 @@ Active Development
 
 ## Health
 
-🟢 On-track - the announcer overhaul executed overnight 2026-07-25: new score-rundown broadcast, full 3-tier corpus rewrite (760 clips regenerated, 0 failures), the new 18+ Trash Talk app built and deployed to Justin's iPhone.
+🟢 On-track - the announcer overhaul executed overnight 2026-07-25: new score-rundown broadcast, full 3-tier corpus rewrite (760 clips regenerated, 0 failures), the new 18+ Trash Talk app built and deployed to Justin's iPhone. A same-day UI design pass followed: Home screen redesign (hero banner + one primary CTA + quieter secondary nav) across all three apps, a reusable `InstructionCallout` component so helper/empty-state text stops reading as a disabled button, and a dark-mode contrast fix for all three color themes (Parchment, Card Table, Walnut) so cards visibly float off the page background at night. All three schemes build clean, the engine smoke suite passes (109/109), and a screenshot matrix is in `_review/redesign/`. Not yet committed to git (left for Justin's review first).
 
 ## Waiting on Me
 
+- [ ] **Review the Home screen redesign screenshots** (`_review/redesign/`: home-{wizard,ohhell,trashtalk}-{light,dark}.png, newgame-wizard-dark.png) and commit if approved (~10 min)
+      - unblocks: getting the redesign into git and onto a device
 - [ ] **Play with the new announcer on your iPhone and judge it** (Trash Talk is installed; try all three tiers) (~30 min)
       - unblocks: the real quality gate for the rewrite; flag any clunker lines in the audit page (`_review/announcer-audit.html`, 847 clips)
 - [ ] **Approve or override the Trash Talk icon** (candidate A, grawlix speech bubble, is live; all 4 in `_review/trashtalk-icon-*.png`) (~5 min)
@@ -32,7 +34,7 @@ Active Development
 
 ## Next Up
 
-1. Review the overnight work: Share the Call feature (WP7) result, then commit the whole overhaul to git.
+1. Review the redesign (screenshots above), then commit it to git alongside the announcer overhaul.
 2. WP8 store readiness: ratings questionnaires (clean 9+, Trash Talk 18+), privacy policy, listing copy, screenshots per SKU.
 3. Custom Name Pack IAP backend scoping (fast-follow after launch).
 

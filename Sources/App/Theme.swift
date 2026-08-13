@@ -14,6 +14,19 @@ extension ModelContext {
     }
 }
 
+extension Bundle {
+    /// The per-target display name ("Wizard Keeper" / "Oh Hell Keeper" /
+    /// "Trash Talk") — the actual `CFBundleDisplayName`, NOT `AppGame.config
+    /// .displayName`. TrashTalk reuses Wizard's game config verbatim (see
+    /// `GameVariant`/`ConfigTrashTalk`), so that variant's `displayName` is
+    /// still "Wizard Keeper" — only the bundle's `CFBundleDisplayName`
+    /// carries the real per-app name. Same fallback `ShareCallRenderer`
+    /// (`ShareCall.swift`) already uses for its exported card's caption.
+    static var appDisplayName: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "Wizard Keeper"
+    }
+}
+
 /// One themeable color palette: the six semantic colors ("Warm Table"
 /// restyle's `paperBase`/`feltGreen`/`terracotta`/`brassGold`/`espressoInk`/
 /// `warmDisabled`) plus the page-background grain treatment, bundled so
@@ -88,19 +101,31 @@ extension ThemePalette {
     }
 
     /// The original "Warm Table" palette — parchment page, felt-green
-    /// accent. Default theme; values unchanged from the pre-theming
-    /// static `let`s. Light mode is a rich parchment (#EFE6D3, matching
-    /// `_review/restyle-E-warm-table.html`'s `--screen-bg`); dark mode is
-    /// the "den at night" warmed background (#1E1915).
+    /// accent. Default theme; light-mode values unchanged from the
+    /// pre-theming static `let`s (a rich parchment, #EFE6D3, matching
+    /// `_review/restyle-E-warm-table.html`'s `--screen-bg`). Dark mode is
+    /// the "den at night" warmed background, darkened a step from its
+    /// original #1E1915 to #14110E — Justin's contrast pass found the
+    /// original too close to `cardSurface`'s dark value (both landed
+    /// around the same near-black lightness, so cards barely floated).
+    /// `cardSurface` itself stays `.secondarySystemGroupedBackground` in
+    /// light mode (untouched — still resolves to plain white) but is now
+    /// an explicit lighter beige (#2B2520) in dark mode instead of
+    /// following the system color, which sat almost flush with the old
+    /// page background.
     static let parchment = ThemePalette(
-        paperBase: dynamic(light: (0.937, 0.902, 0.827), dark: (0.118, 0.098, 0.082)),
+        paperBase: dynamic(light: (0.937, 0.902, 0.827), dark: (0.078, 0.065, 0.054)),
         feltGreen: dynamic(light: (0.184, 0.365, 0.275), dark: (0.243, 0.478, 0.361)),
         terracotta: dynamic(light: (0.682, 0.290, 0.173), dark: (0.788, 0.435, 0.290)),
         brassGold: dynamic(light: (0.627, 0.447, 0.118), dark: (0.788, 0.627, 0.325)),
         espressoInk: dynamic(light: (0.169, 0.129, 0.094), dark: (0.929, 0.894, 0.831)),
         warmDisabled: dynamic(light: (0.867, 0.827, 0.753), dark: (0.227, 0.196, 0.165)),
         tint: dynamic(light: (0.184, 0.365, 0.275), dark: (0.243, 0.478, 0.361)),
-        cardSurface: Color(uiColor: .secondarySystemGroupedBackground),
+        cardSurface: Color(uiColor: UIColor { trait in
+            trait.userInterfaceStyle == .dark
+                ? UIColor(red: 0.169, green: 0.145, blue: 0.125, alpha: 1)
+                : .secondarySystemGroupedBackground
+        }),
         navBarScheme: nil,
         ctaFill: dynamic(light: (0.184, 0.365, 0.275), dark: (0.243, 0.478, 0.361)),
         ctaText: .white,
@@ -110,21 +135,26 @@ extension ThemePalette {
 
     /// Felt-table look: the page background swaps to felt green — Justin's
     /// "what would it look like with the felt green as the background and
-    /// the beige somewhere else" ask (#2F5D46 light, deep felt #22352B at
-    /// night). `espressoInk` flips to cream (#F2EAD8/#EFE6D3) so titles
-    /// rendered on that felt page stay legible in both modes, the
-    /// interactive green deepens to a forest tone that still contrasts on
-    /// white system cards, and the paper grain is switched off since it
-    /// only suits an actual paper background.
+    /// the beige somewhere else" ask (#2F5D46 light, deep felt #192821 at
+    /// night, darkened a step from the original #22352B). `espressoInk`
+    /// flips to cream (#F2EAD8/#EFE6D3) so titles rendered on that felt
+    /// page stay legible in both modes, the interactive green deepens to a
+    /// forest tone that still contrasts on white system cards, and the
+    /// paper grain is switched off since it only suits an actual paper
+    /// background. `cardSurface`'s dark value was also fixed to an actual
+    /// dark beige (#3C352B) instead of its previous near-page-green
+    /// (#263F32) — that value read as barely-there dark green on dark
+    /// green, the "cards don't float" complaint — so it now matches the
+    /// "beige elsewhere" intent light mode already had.
     static let cardTable = ThemePalette(
-        paperBase: dynamic(light: (0.184, 0.365, 0.275), dark: (0.133, 0.208, 0.169)),
+        paperBase: dynamic(light: (0.184, 0.365, 0.275), dark: (0.098, 0.157, 0.129)),
         feltGreen: dynamic(light: (0.122, 0.271, 0.204), dark: (0.306, 0.557, 0.424)),
         terracotta: dynamic(light: (0.788, 0.435, 0.290), dark: (0.851, 0.545, 0.412)),
         brassGold: dynamic(light: (0.788, 0.627, 0.325), dark: (0.831, 0.690, 0.416)),
         espressoInk: dynamic(light: (0.949, 0.918, 0.847), dark: (0.937, 0.902, 0.827)),
         warmDisabled: dynamic(light: (0.278, 0.420, 0.349), dark: (0.165, 0.247, 0.200)),
         tint: dynamic(light: (0.788, 0.627, 0.325), dark: (0.831, 0.690, 0.416)),
-        cardSurface: dynamic(light: (0.957, 0.925, 0.863), dark: (0.149, 0.247, 0.196)),
+        cardSurface: dynamic(light: (0.957, 0.925, 0.863), dark: (0.235, 0.208, 0.169)),
         navBarScheme: .dark,
         ctaFill: dynamic(light: (0.937, 0.902, 0.827), dark: (0.890, 0.847, 0.761)),
         ctaText: dynamic(light: (0.122, 0.271, 0.204), dark: (0.122, 0.239, 0.184)),
@@ -133,19 +163,23 @@ extension ThemePalette {
     )
 
     /// Warm wood look: a deep walnut page background (#4A3A28 — light mode
-    /// is intentionally deep-toned, #241C12 at night), cream ink
-    /// (#F2E8D5/#EDE4D4) for legibility against the wood in both modes,
-    /// and a slightly stronger wood-grain-ish texture (0.06 vs.
-    /// Parchment's 0.045) using the same tile.
+    /// is intentionally deep-toned, #1C160E at night, darkened a step from
+    /// the original #241C12), cream ink (#F2E8D5/#EDE4D4) for legibility
+    /// against the wood in both modes, and a slightly stronger
+    /// wood-grain-ish texture (0.06 vs. Parchment's 0.045) using the same
+    /// tile. `cardSurface`'s dark value was lightened from #32281A to
+    /// #3E3225 to widen the page/card gap the same way Parchment and Card
+    /// Table's dark modes were — `ctaFill` (felt green, unchanged in both
+    /// modes here) was already well clear of either value.
     static let walnut = ThemePalette(
-        paperBase: dynamic(light: (0.290, 0.227, 0.157), dark: (0.141, 0.110, 0.071)),
+        paperBase: dynamic(light: (0.290, 0.227, 0.157), dark: (0.110, 0.086, 0.056)),
         feltGreen: dynamic(light: (0.243, 0.478, 0.361), dark: (0.243, 0.478, 0.361)),
         terracotta: dynamic(light: (0.851, 0.545, 0.412), dark: (0.851, 0.545, 0.412)),
         brassGold: dynamic(light: (0.831, 0.690, 0.416), dark: (0.831, 0.690, 0.416)),
         espressoInk: dynamic(light: (0.949, 0.910, 0.835), dark: (0.929, 0.894, 0.831)),
         warmDisabled: dynamic(light: (0.369, 0.298, 0.212), dark: (0.208, 0.157, 0.102)),
         tint: dynamic(light: (0.831, 0.690, 0.416), dark: (0.831, 0.690, 0.416)),
-        cardSurface: dynamic(light: (0.949, 0.910, 0.835), dark: (0.196, 0.157, 0.102)),
+        cardSurface: dynamic(light: (0.949, 0.910, 0.835), dark: (0.243, 0.198, 0.145)),
         navBarScheme: .dark,
         ctaFill: dynamic(light: (0.243, 0.478, 0.361), dark: (0.243, 0.478, 0.361)),
         ctaText: .white,
@@ -422,6 +456,38 @@ struct PrimaryActionButton: View {
         .background(isDisabled ? Color.warmDisabled : Color.ctaFill)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .disabled(isDisabled)
+    }
+}
+
+/// Plain informational copy — a caption-sized line of `Color
+/// .paperSecondary` text with a leading `info.circle` glyph and NO card
+/// background, so it can never be mistaken for a tappable control. Added
+/// because helper/empty-state `Text`s were routinely dropped into a
+/// `Color.cardSurface` list row (matching every real button/row around
+/// them) and read as disabled buttons instead of plain copy — Justin's
+/// example was `NewGameView`'s Seating Order helper ("Select 3–6 players
+/// below..."). Pair with `.listRowBackground(Color.clear)` at the List
+/// call site; this view itself stays list-agnostic so it also drops into
+/// a plain `VStack` outside a `List`.
+struct InstructionCallout: View {
+    var text: String
+
+    // Observes the theme so this leaf re-renders on a live theme
+    // switch — SwiftUI's diffing would otherwise skip it when its
+    // stored inputs are unchanged, leaving stale palette colors.
+    @ObservedObject private var themeManager = ThemeManager.shared
+    @ScaledMetric(relativeTo: .caption) private var iconSize: CGFloat = 13
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "info.circle")
+                .font(.system(size: iconSize))
+                .foregroundStyle(Color.paperSecondary)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(Color.paperSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

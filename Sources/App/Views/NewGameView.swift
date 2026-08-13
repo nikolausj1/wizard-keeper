@@ -64,10 +64,8 @@ struct NewGameView: View {
 
             Section {
                 if selectedPlayerIDs.isEmpty {
-                    Text("Select 3–6 players below to seat them for this game.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .listRowBackground(Color.cardSurface)
+                    InstructionCallout(text: "Select 3–6 players below to seat them for this game.")
+                        .listRowBackground(Color.clear)
                 } else {
                     ForEach(selectedPlayers) { player in
                         HStack(spacing: 10) {

@@ -8,7 +8,11 @@ import Foundation
 /// 18+ product — it's the only target that bundles
 /// Sources/App/Resources/AnnouncerSpicy/, so it's also the only one that
 /// flips `allowsSpicyTier` on, via `allowingSpicyTier(_:)` rather than
-/// duplicating `GameVariant.wizard`'s fields.
+/// duplicating `GameVariant.wizard`'s fields. It also has its own Home
+/// screen banner art ("HomeHeaderTrashTalk", not Wizard's), applied the
+/// same copy-and-override way via `withHomeHeaderAsset(_:)`.
 enum AppGame {
-    static let config = GameVariant.wizard.allowingSpicyTier(true)
+    static let config = GameVariant.wizard
+        .allowingSpicyTier(true)
+        .withHomeHeaderAsset("HomeHeaderTrashTalk")
 }

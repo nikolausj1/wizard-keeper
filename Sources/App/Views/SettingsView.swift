@@ -197,11 +197,15 @@ private struct SettingsForm: View {
             Section {
                 LabeledContent("Version", value: "0.1.0")
                     .listRowBackground(Color.cardSurface)
-                Text("Made for family game night")
-                    .foregroundStyle(.secondary)
-                    .listRowBackground(Color.cardSurface)
             } header: {
                 Text("About")
+                    .foregroundStyle(Color.paperSecondary)
+            } footer: {
+                // Plain byline, not a control — moved out of a card row
+                // (it used to sit in one, looking like a disabled button)
+                // into the footer, same as every other informational line
+                // on this screen.
+                Text("Made for family game night")
                     .foregroundStyle(Color.paperSecondary)
             }
         }

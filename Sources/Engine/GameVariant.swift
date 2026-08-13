@@ -18,6 +18,14 @@ public struct GameVariant {
     /// "Wizard Keeper" / "Oh Hell Keeper" — wordmark, recap footer.
     public let displayName: String
 
+    /// Imageset name (Assets.xcassets) for the Home screen's hero banner
+    /// card — a roughly 21:9 piece of art per app, with the wordmark
+    /// overlaid on top by `HomeView`. "HomeHeaderWizard" / "HomeHeaderOhHell"
+    /// / "HomeHeaderTrashTalk" — see `withHomeHeaderAsset(_:)` for how
+    /// `ConfigTrashTalk` overrides this without duplicating the rest of
+    /// Wizard's config.
+    public let homeHeaderAssetName: String
+
     /// Round score for a completed entry. The `RulesSnapshot`-derived flag
     /// is threaded as a plain Bool (`missScoresTricks`) so the engine
     /// stays UI/model-free; Wizard ignores it.
@@ -62,6 +70,7 @@ public struct GameVariant {
     public init(
         id: String,
         displayName: String,
+        homeHeaderAssetName: String,
         roundScore: @escaping (Int, Int, Bool) -> Int,
         schedule: @escaping (Int, Bool) -> [Int],
         hookDefaultOn: Bool,
@@ -72,6 +81,7 @@ public struct GameVariant {
     ) {
         self.id = id
         self.displayName = displayName
+        self.homeHeaderAssetName = homeHeaderAssetName
         self.roundScore = roundScore
         self.schedule = schedule
         self.hookDefaultOn = hookDefaultOn
@@ -88,6 +98,7 @@ public extension GameVariant {
     static let wizard = GameVariant(
         id: "wizard",
         displayName: "Wizard Keeper",
+        homeHeaderAssetName: "HomeHeaderWizard",
         roundScore: { bid, took, _ in WizardEngine.roundScore(bid: bid, tricksTaken: took) },
         schedule: { players, _ in
             guard let n = WizardEngine.totalRounds(playerCount: players) else { return [] }
@@ -107,6 +118,7 @@ public extension GameVariant {
     static let ohHell = GameVariant(
         id: "ohHell",
         displayName: "Oh Hell Keeper",
+        homeHeaderAssetName: "HomeHeaderOhHell",
         roundScore: { bid, took, missScoresTricks in
             ohHellRoundScore(bid: bid, tricksTaken: took, missScoresTricks: missScoresTricks)
         },
@@ -140,6 +152,7 @@ public extension GameVariant {
         GameVariant(
             id: id,
             displayName: displayName,
+            homeHeaderAssetName: homeHeaderAssetName,
             roundScore: roundScore,
             schedule: schedule,
             hookDefaultOn: hookDefaultOn,
@@ -147,6 +160,25 @@ public extension GameVariant {
             announcerUsesTensClips: announcerUsesTensClips,
             bigRoundThreshold: bigRoundThreshold,
             allowsSpicyTier: allowed
+        )
+    }
+
+    /// Returns a copy of this variant with a different `homeHeaderAssetName`
+    /// — same reuse pattern as `allowingSpicyTier(_:)`, for `ConfigTrashTalk`
+    /// (which builds off `GameVariant.wizard` but bundles its own
+    /// "HomeHeaderTrashTalk" banner rather than Wizard's).
+    func withHomeHeaderAsset(_ assetName: String) -> GameVariant {
+        GameVariant(
+            id: id,
+            displayName: displayName,
+            homeHeaderAssetName: assetName,
+            roundScore: roundScore,
+            schedule: schedule,
+            hookDefaultOn: hookDefaultOn,
+            missScoresTricksDefault: missScoresTricksDefault,
+            announcerUsesTensClips: announcerUsesTensClips,
+            bigRoundThreshold: bigRoundThreshold,
+            allowsSpicyTier: allowsSpicyTier
         )
     }
 }
