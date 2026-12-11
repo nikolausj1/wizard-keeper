@@ -28,7 +28,7 @@ struct PlayersView: View {
     var body: some View {
         List {
             Section {
-                ScreenHeader(title: "Players", subtitle: "\(players.count) saved")
+                ScreenHeader(title: String(localized: "Players"), subtitle: String(localized: "\(players.count) saved"))
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -67,6 +67,8 @@ struct PlayersView: View {
                     showAddPlayer = true
                 } label: {
                     Image(systemName: "plus")
+                        .toolbarInk()
+                        .accessibilityLabel("Add Player")
                 }
             }
         }
@@ -94,19 +96,21 @@ private struct PlayerRow: View {
             Circle()
                 .fill(PlayerPalette.color(player.colorId))
                 .frame(width: dotSize, height: dotSize)
+                .accessibilityHidden(true)
 
             Text(player.name)
                 .font(.system(size: nameSize, weight: .bold))
 
             Spacer()
 
-            Text("\(wins) win\(wins == 1 ? "" : "s")")
+            Text("\(wins) wins")
                 .font(.system(size: winsSize, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
         .frame(minHeight: 44)
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .accessibilityElement(children: .combine)
     }
 }
 

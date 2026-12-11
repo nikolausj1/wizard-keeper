@@ -303,7 +303,7 @@ final class ShareCallRenderer {
 
             // Footer: made with <app>.
             drawCentered(
-                "made with \(Self.appName)",
+                String(localized: "made with \(Self.appName)"),
                 font: .systemFont(ofSize: 34, weight: .medium),
                 color: Self.brassColor.withAlphaComponent(0.85),
                 width: contentWidth, x: margin, y: size.height - 170, kern: 1)

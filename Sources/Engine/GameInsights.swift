@@ -133,7 +133,7 @@ public enum GameInsights {
             if hits.allSatisfy({ $0 }) {
                 offer(player.name, Insight(
                     icon: "checkmark.seal.fill",
-                    text: pastTense ? "\(player.name) hit every bid (\(entries.count) for \(entries.count))" : "\(player.name) has hit every bid (\(entries.count) for \(entries.count))",
+                    text: pastTense ? String(localized: "\(player.name) hit every bid (\(entries.count) for \(entries.count))") : String(localized: "\(player.name) has hit every bid (\(entries.count) for \(entries.count))"),
                     priority: 1,
                     kind: .perfect, playerName: player.name, value: entries.count
                 ))
@@ -143,7 +143,7 @@ public enum GameInsights {
                 if trailingHits >= 3 {
                     offer(player.name, Insight(
                         icon: "flame.fill",
-                        text: pastTense ? "\(player.name) finished on a \(trailingHits)-hit streak" : "\(player.name) is on a \(trailingHits)-hit streak",
+                        text: pastTense ? String(localized: "\(player.name) finished on a \(trailingHits)-hit streak") : String(localized: "\(player.name) is on a \(trailingHits)-hit streak"),
                         priority: 2,
                         kind: .hotStreak, playerName: player.name, value: trailingHits
                     ))
@@ -153,7 +153,7 @@ public enum GameInsights {
                 if trailingMisses >= 2 {
                     offer(player.name, Insight(
                         icon: "snowflake",
-                        text: pastTense ? "\(player.name) ended with \(trailingMisses) misses in a row" : "\(player.name) has missed \(trailingMisses) in a row",
+                        text: pastTense ? String(localized: "\(player.name) ended with \(trailingMisses) misses in a row") : String(localized: "\(player.name) has missed \(trailingMisses) in a row"),
                         priority: 3,
                         kind: .coldStreak, playerName: player.name, value: trailingMisses
                     ))
@@ -174,7 +174,7 @@ public enum GameInsights {
             if zeroHits >= 3 {
                 offer(player.name, Insight(
                     icon: "0.circle.fill",
-                    text: pastTense ? "\(player.name) landed \(zeroHits) zero bids" : "\(player.name) has landed \(zeroHits) zero bids",
+                    text: pastTense ? String(localized: "\(player.name) landed \(zeroHits) zero bids") : String(localized: "\(player.name) has landed \(zeroHits) zero bids"),
                     priority: 7,
                     kind: .zeroSpecialist, playerName: player.name, value: zeroHits
                 ))
@@ -186,7 +186,9 @@ public enum GameInsights {
         if let bigRound {
             offer(bigRound.name, Insight(
                 icon: "bolt.fill",
-                text: "\(bigRound.name)'s +\(bigRound.delta) in round \(bigRound.round) \(pastTense ? "was" : "is") the round of the game",
+                text: pastTense
+                    ? String(localized: "\(bigRound.name)'s +\(bigRound.delta) in round \(bigRound.round) was the round of the game")
+                    : String(localized: "\(bigRound.name)'s +\(bigRound.delta) in round \(bigRound.round) is the round of the game"),
                 priority: 5,
                 kind: .bigRound, playerName: bigRound.name, value: bigRound.delta
             ))
@@ -198,7 +200,9 @@ public enum GameInsights {
             if sorted[0].total > sorted[1].total, sorted[0].total >= roundCount {
                 offer(sorted[0].name, Insight(
                     icon: "arrow.up.right.circle.fill",
-                    text: "\(sorted[0].name) \(pastTense ? "was" : "is") the boldest bidder (\(sorted[0].total) tricks called)",
+                    text: pastTense
+                        ? String(localized: "\(sorted[0].name) was the boldest bidder (\(sorted[0].total) tricks called)")
+                        : String(localized: "\(sorted[0].name) is the boldest bidder (\(sorted[0].total) tricks called)"),
                     priority: 8,
                     kind: .boldestBidder, playerName: sorted[0].name, value: nil
                 ))
@@ -227,7 +231,7 @@ public enum GameInsights {
                    leaderBefore != leaderAfter {
                     offer(players[leaderAfter].name, Insight(
                         icon: "arrow.up.to.line",
-                        text: pastTense ? "\(players[leaderAfter].name) took the lead late" : "\(players[leaderAfter].name) takes the lead",
+                        text: pastTense ? String(localized: "\(players[leaderAfter].name) took the lead late") : String(localized: "\(players[leaderAfter].name) takes the lead"),
                         priority: 0,
                         kind: .leadChange, playerName: players[leaderAfter].name, value: bestAfter
                     ))
@@ -239,7 +243,7 @@ public enum GameInsights {
                let dropIndex = lastScores.firstIndex(of: worstDrop) {
                 offer(players[dropIndex].name, Insight(
                     icon: "arrow.down.right",
-                    text: pastTense ? "\(players[dropIndex].name) dropped \(-worstDrop) in the last round" : "\(players[dropIndex].name) dropped \(-worstDrop) last round",
+                    text: pastTense ? String(localized: "\(players[dropIndex].name) dropped \(-worstDrop) in the last round") : String(localized: "\(players[dropIndex].name) dropped \(-worstDrop) last round"),
                     priority: 4,
                     kind: .nosedive, playerName: players[dropIndex].name, value: -worstDrop
                 ))
@@ -251,14 +255,14 @@ public enum GameInsights {
                 if hits == players.count {
                     offer("", Insight(
                         icon: "hands.clap.fill",
-                        text: pastTense ? "Everybody hit in round \(roundCount)" : "Everybody hit their bid last round",
+                        text: pastTense ? String(localized: "Everybody hit in round \(roundCount)") : String(localized: "Everybody hit their bid last round"),
                         priority: 6,
                         kind: .everybodyHit, playerName: "", value: nil
                     ))
                 } else if hits <= 1 {
                     offer("", Insight(
                         icon: "tornado",
-                        text: pastTense ? "\(players.count - hits) of \(players.count) missed in round \(roundCount)" : "\(players.count - hits) of \(players.count) missed last round",
+                        text: pastTense ? String(localized: "\(players.count - hits) of \(players.count) missed in round \(roundCount)") : String(localized: "\(players.count - hits) of \(players.count) missed last round"),
                         priority: 6,
                         kind: .carnage, playerName: "", value: nil
                     ))
@@ -272,8 +276,8 @@ public enum GameInsights {
                     let gap = sorted[0] - sorted[1]
                     offer("", Insight(
                         icon: "flag.checkered",
-                        text: gap == 0 ? (pastTense ? "It came down to a dead heat at the top" : "Dead heat at the top")
-                                       : (pastTense ? "The lead came down to \(gap) points" : "It's a \(gap)-point race at the top"),
+                        text: gap == 0 ? (pastTense ? String(localized: "It came down to a dead heat at the top") : String(localized: "Dead heat at the top"))
+                                       : (pastTense ? String(localized: "The lead came down to \(gap) points") : String(localized: "It's a \(gap)-point race at the top")),
                         priority: 9,
                         kind: .tightRace, playerName: "", value: gap
                     ))
@@ -292,7 +296,7 @@ public enum GameInsights {
             if let best = totals.max(), let leaderIndex = totals.firstIndex(of: best) {
                 offer(players[leaderIndex].name, Insight(
                     icon: "crown.fill",
-                    text: pastTense ? "\(players[leaderIndex].name) led the field with \(best)" : "\(players[leaderIndex].name) leads with \(best)",
+                    text: pastTense ? String(localized: "\(players[leaderIndex].name) led the field with \(best)") : String(localized: "\(players[leaderIndex].name) leads with \(best)"),
                     priority: 10,
                     kind: .leading, playerName: players[leaderIndex].name, value: best
                 ))
@@ -303,7 +307,7 @@ public enum GameInsights {
                     let gap = best - chaser.element
                     offer(players[chaser.offset].name, Insight(
                         icon: "figure.run",
-                        text: pastTense ? "\(players[chaser.offset].name) finished \(gap) behind" : "\(players[chaser.offset].name) is \(gap) behind the lead",
+                        text: pastTense ? String(localized: "\(players[chaser.offset].name) finished \(gap) behind") : String(localized: "\(players[chaser.offset].name) is \(gap) behind the lead"),
                         priority: 11,
                         kind: .chasing, playerName: players[chaser.offset].name, value: gap
                     ))
@@ -314,7 +318,7 @@ public enum GameInsights {
                    let lastIndex = totals.lastIndex(of: worst) {
                     offer(players[lastIndex].name, Insight(
                         icon: "tortoise.fill",
-                        text: pastTense ? "\(players[lastIndex].name) finished last with \(worst)" : "\(players[lastIndex].name) is in last with \(worst)",
+                        text: pastTense ? String(localized: "\(players[lastIndex].name) finished last with \(worst)") : String(localized: "\(players[lastIndex].name) is in last with \(worst)"),
                         priority: 12,
                         kind: .trailing, playerName: players[lastIndex].name, value: worst
                     ))
@@ -355,7 +359,7 @@ public enum GameInsights {
         if R == 1 {
             slot1 = Insight(
                 icon: "crown.fill",
-                text: "\(players[leaderIdxR].name) leads with \(bestR)",
+                text: String(localized: "\(players[leaderIdxR].name) leads with \(bestR)"),
                 priority: 0, kind: .leaderTotal, playerName: players[leaderIdxR].name, value: bestR, score: bestR
             )
         } else {
@@ -365,7 +369,7 @@ public enum GameInsights {
             if leaderIdxR != leaderIdxPrev {
                 slot1 = Insight(
                     icon: "arrow.up.to.line",
-                    text: "\(players[leaderIdxR].name) takes the lead with \(bestR)",
+                    text: String(localized: "\(players[leaderIdxR].name) takes the lead with \(bestR)"),
                     priority: 0, kind: .leadChange, playerName: players[leaderIdxR].name, value: bestR, score: bestR
                 )
             } else {
@@ -380,19 +384,19 @@ public enum GameInsights {
                 if ledStreak >= 3, R % 4 == 0 {
                     slot1 = Insight(
                         icon: "medal.fill",
-                        text: "\(players[leaderIdxR].name): \(ledStreak) straight rounds on top",
+                        text: String(localized: "\(players[leaderIdxR].name): \(ledStreak) straight rounds on top"),
                         priority: 0, kind: .onTopStreak, playerName: players[leaderIdxR].name, value: ledStreak, score: ledStreak
                     )
                 } else if gapR > gapPrev {
                     slot1 = Insight(
                         icon: "chart.line.uptrend.xyaxis",
-                        text: "\(players[leaderIdxR].name)'s lead grows to \(gapR)",
+                        text: String(localized: "\(players[leaderIdxR].name)'s lead grows to \(gapR)"),
                         priority: 0, kind: .leadGrew, playerName: players[leaderIdxR].name, value: gapR, score: gapR
                     )
                 } else if gapR < gapPrev {
                     slot1 = Insight(
                         icon: "chart.line.downtrend.xyaxis",
-                        text: "\(players[leaderIdxR].name)'s lead shrinks to \(gapR)",
+                        text: String(localized: "\(players[leaderIdxR].name)'s lead shrinks to \(gapR)"),
                         priority: 0, kind: .leadShrank, playerName: players[leaderIdxR].name, value: gapR, score: gapR
                     )
                 } else {
@@ -400,19 +404,19 @@ public enum GameInsights {
                     if streak >= 3, R % 2 == 1 {
                         slot1 = Insight(
                             icon: "medal.fill",
-                            text: "\(players[leaderIdxR].name): \(streak) straight rounds on top",
+                            text: String(localized: "\(players[leaderIdxR].name): \(streak) straight rounds on top"),
                             priority: 0, kind: .onTopStreak, playerName: players[leaderIdxR].name, value: streak, score: streak
                         )
                     } else if R % 2 == 0 {
                         slot1 = Insight(
                             icon: "crown.fill",
-                            text: "\(players[leaderIdxR].name) leads with \(bestR)",
+                            text: String(localized: "\(players[leaderIdxR].name) leads with \(bestR)"),
                             priority: 0, kind: .leaderTotal, playerName: players[leaderIdxR].name, value: bestR, score: bestR
                         )
                     } else {
                         slot1 = Insight(
                             icon: "minus.circle.fill",
-                            text: "\(players[leaderIdxR].name) holds a \(gapR)-point lead",
+                            text: String(localized: "\(players[leaderIdxR].name) holds a \(gapR)-point lead"),
                             priority: 0, kind: .leadStatic, playerName: players[leaderIdxR].name, value: gapR, score: nil
                         )
                     }
@@ -484,14 +488,14 @@ public enum GameInsights {
         if R <= 2 {
             slots.append(Insight(
                 icon: "sparkles",
-                text: "Early days — round \(R) of \(totalRounds)",
+                text: String(localized: "Early days: round \(R) of \(totalRounds)"),
                 priority: 3, kind: .earlyGame, playerName: "", value: R
             ))
         } else if totalRounds - R <= 2 {
             let remaining = totalRounds - R
             slots.append(Insight(
                 icon: "flag.checkered",
-                text: "Final stretch — \(remaining) round\(remaining == 1 ? "" : "s") to go",
+                text: String(localized: "Final stretch: \(remaining) rounds to go"),
                 priority: 3, kind: .lateGame, playerName: "", value: remaining
             ))
         }
@@ -561,20 +565,20 @@ public enum GameInsights {
         if stint >= 3, roundNumber % 2 == 0 {
             return Insight(
                 icon: "hourglass",
-                text: "\(players[bottomIdx].name) has been in last since round \(roundNumber - stint + 1)",
+                text: String(localized: "\(players[bottomIdx].name) has been in last since round \(roundNumber - stint + 1)"),
                 priority: 2, kind: .basementSince, playerName: players[bottomIdx].name, value: roundNumber - stint + 1
             )
         }
         if delta < 0 {
             return Insight(
                 icon: "arrow.down.to.line",
-                text: "\(players[bottomIdx].name) sinks to \(worstR) in last",
+                text: String(localized: "\(players[bottomIdx].name) sinks to \(worstR) in last"),
                 priority: 2, kind: .bottomDeeper, playerName: players[bottomIdx].name, value: worstR, score: worstR
             )
         } else if delta > 0 {
             return Insight(
                 icon: "arrow.up.forward",
-                text: "\(players[bottomIdx].name) claws back to \(worstR)",
+                text: String(localized: "\(players[bottomIdx].name) claws back to \(worstR)"),
                 priority: 2, kind: .bottomClimb, playerName: players[bottomIdx].name, value: worstR, score: worstR
             )
         } else {
@@ -583,13 +587,13 @@ public enum GameInsights {
                 let startRound = roundNumber - streak + 1
                 return Insight(
                     icon: "hourglass",
-                    text: "\(players[bottomIdx].name) has been in last since round \(startRound)",
+                    text: String(localized: "\(players[bottomIdx].name) has been in last since round \(startRound)"),
                     priority: 2, kind: .basementSince, playerName: players[bottomIdx].name, value: startRound
                 )
             } else {
                 return Insight(
                     icon: "tortoise.fill",
-                    text: "\(players[bottomIdx].name) is stuck at \(worstR)",
+                    text: String(localized: "\(players[bottomIdx].name) is stuck at \(worstR)"),
                     priority: 2, kind: .bottomStatic, playerName: players[bottomIdx].name, value: worstR
                 )
             }
@@ -617,7 +621,7 @@ public enum GameInsights {
             let (firstSeat, secondSeat) = a < b ? (a, b) : (b, a)
             return Insight(
                 icon: "equal.square.fill",
-                text: "\(players[firstSeat].name) & \(players[secondSeat].name) tied at \(totalsR[firstSeat])",
+                text: String(localized: "\(players[firstSeat].name) & \(players[secondSeat].name) tied at \(totalsR[firstSeat])"),
                 priority: 2, kind: .tiedAt, playerName: players[firstSeat].name,
                 value: totalsR[firstSeat], score: totalsR[firstSeat], playerName2: players[secondSeat].name
             )
@@ -626,7 +630,7 @@ public enum GameInsights {
             let gap = bestR - totalsR[secondIdx]
             return Insight(
                 icon: "figure.run",
-                text: "\(players[secondIdx].name) is \(gap) back in 2nd",
+                text: String(localized: "\(players[secondIdx].name) is \(gap) back in 2nd"),
                 priority: 2, kind: .chase, playerName: players[secondIdx].name, value: gap, score: gap
             )
         }
@@ -649,8 +653,89 @@ public enum GameInsights {
         guard let moverIdx else { return nil }
         return Insight(
             icon: "arrow.up.right.square.fill",
-            text: "\(players[moverIdx].name) jumps \(bestDelta) this round",
+            text: String(localized: "\(players[moverIdx].name) jumps \(bestDelta) this round"),
             priority: 2, kind: .mover, playerName: players[moverIdx].name, value: bestDelta, score: bestDelta
         )
+    }
+
+    // MARK: - Per-player standing trends (Scoreboard subtext)
+
+    /// The single most interesting running story about one player, shown
+    /// as the subtext under their name in the Scoreboard standings. Carries
+    /// numbers only; the app layer turns a case into (localized) words.
+    public enum PlayerTrend: Equatable {
+        /// Sole leader now, and was not leading after the previous round.
+        case tookLead
+        /// Has hit every bid so far (2 or more rounds).
+        case perfect(rounds: Int)
+        /// Sole leader for 3 or more consecutive rounds.
+        case ledStreak(rounds: Int)
+        /// 3 or more hits in a row, most recent round included.
+        case hotStreak(hits: Int)
+        /// 2 or more misses in a row, most recent round included.
+        case coldStreak(misses: Int)
+        /// Alone in last place for 3 or more consecutive rounds; `round`
+        /// is the round the stint started.
+        case lastSince(round: Int)
+    }
+
+    /// One optional trend per player, in the same order as `players`. `nil`
+    /// means nothing notable: the Scoreboard then falls back to plain
+    /// score math ("30 pts behind leader"). Position stories (lead and
+    /// last-place stints) need every player to have an entry for every
+    /// round; with a mid-game joiner they are skipped and only each
+    /// player's own hit and miss streaks are reported.
+    public static func playerTrends(players: [PlayerLine]) -> [PlayerTrend?] {
+        let roundCount = players.map { $0.entries.count }.max() ?? 0
+        guard roundCount >= 1 else { return players.map { _ in nil } }
+        let aligned = players.count >= 2 && players.allSatisfy { $0.entries.count == roundCount }
+
+        // Sole leader / sole last after each round (nil on a tie).
+        var soleLeaderByRound: [Int?] = []
+        var soleLastByRound: [Int?] = []
+        if aligned {
+            for r in 1...roundCount {
+                let t = totals(players, through: r)
+                let best = t.max() ?? 0
+                let worst = t.min() ?? 0
+                let leaders = t.indices.filter { t[$0] == best }
+                let lasts = t.indices.filter { t[$0] == worst }
+                soleLeaderByRound.append(leaders.count == 1 ? leaders[0] : nil)
+                soleLastByRound.append(lasts.count == 1 && best != worst ? lasts[0] : nil)
+            }
+        }
+
+        return players.indices.map { index in
+            let entries = players[index].entries
+            guard !entries.isEmpty else { return nil }
+            let hits = entries.map { $0.bid == $0.tricksTaken }
+
+            if aligned, soleLeaderByRound.last == .some(index) {
+                if roundCount >= 2 {
+                    let before = totals(players, through: roundCount - 1)
+                    if before[index] < (before.max() ?? 0) { return .tookLead }
+                }
+            }
+            // The leader's row tells the lead story first: on a
+            // standings list "has led for four straight rounds" is the
+            // headline, and it keeps two perfect players from showing the
+            // same line.
+            if aligned, soleLeaderByRound.last == .some(index) {
+                let streak = soleLeaderByRound.reversed().prefix { $0 == index }.count
+                if streak >= 3 { return .ledStreak(rounds: streak) }
+            }
+            if entries.count >= 2, hits.allSatisfy({ $0 }) {
+                return .perfect(rounds: entries.count)
+            }
+            let trailingHits = hits.reversed().prefix { $0 }.count
+            if trailingHits >= 3 { return .hotStreak(hits: trailingHits) }
+            let trailingMisses = hits.reversed().prefix { !$0 }.count
+            if trailingMisses >= 2 { return .coldStreak(misses: trailingMisses) }
+            if aligned, soleLastByRound.last == .some(index) {
+                let stint = soleLastByRound.reversed().prefix { $0 == index }.count
+                if stint >= 3 { return .lastSince(round: roundCount - stint + 1) }
+            }
+            return nil
+        }
     }
 }

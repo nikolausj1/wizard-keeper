@@ -18,6 +18,16 @@ enum BidOrderCorrection: Equatable {
 
 enum GameFormatEnding: String, CaseIterable {
     case stopAtTop, backDown
+
+    /// The cards-per-hand sequence for a brand-new game with this ending.
+    func deals(peak: Int) -> [Int] {
+        guard peak >= 1 else { return [] }
+        var deals = Array(1...peak)
+        if self == .backDown, peak > 1 {
+            deals.append(contentsOf: (1..<peak).reversed())
+        }
+        return deals
+    }
 }
 
 struct GameFormatPreview {

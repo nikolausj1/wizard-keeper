@@ -21,17 +21,49 @@ enum AnnouncerVoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// Announcer commentary intensity. Spicy uses mild-to-real profanity and is
-/// adults-only — see `AppGame.config.allowsSpicyTier` and the corpus split
-/// below for how it's kept out of the two clean, all-ages targets.
-/// Three listener-facing tiers, each now a purpose-written bucket of its
-/// own (the corpus is being regenerated as three tiers instead of five —
-/// the old five-tone corpus needed merging two buckets per tier to get
-/// enough variety; that merging is retired along with the five-bucket
-/// layout): Classic = bucket 1, Fun = bucket 2, Spicy = bucket 3
-/// (adults-only: expletives — ships only in the TrashTalkKeeper target's
-/// `AnnouncerSpicy/` clip pack, never in WizardKeeper's or OhHellKeeper's
-/// bundle, and never selectable there — see `allowsSpicyTier`).
+/// The third announcer tier a target ships, named by the clip pack it
+/// bundles. Savage is the 13+ pack (mild language, harder roasts:
+/// `AnnouncerSavage/`, WizardKeeper); Spicy is the 18+ pack (real
+/// expletives: `AnnouncerSpicy/`, TrashTalkKeeper only). Both packs use
+/// the same tier-3 filenames and a target bundles at most one of them, so
+/// the rest of the announcer only ever sees "tier 3".
+enum AnnouncerTopTier {
+    case savage
+    case spicy
+
+    /// What this build ships: `nil` when the target offers no third tier
+    /// (`AppGame.config.allowsSpicyTier` is off), otherwise decided by
+    /// which pack folder is actually in the bundle.
+    static let bundled: AnnouncerTopTier? = {
+        guard AppGame.config.allowsSpicyTier else { return nil }
+        if Bundle.main.url(forResource: "AnnouncerSpicy", withExtension: nil) != nil { return .spicy }
+        return .savage
+    }()
+
+    var displayName: String {
+        switch self {
+        case .savage: return String(localized: "Savage")
+        case .spicy: return String(localized: "Spicy")
+        }
+    }
+
+    /// One line under the Settings picker so the pick is an informed one.
+    var settingsFootnote: String {
+        switch self {
+        case .savage: return String(localized: "Savage roasts harder and uses mild language.")
+        case .spicy: return String(localized: "Spicy is for adult tables.")
+        }
+    }
+}
+
+/// Announcer commentary style. Three listener-facing tiers, each a
+/// purpose-written clip bucket of its own: Classic = bucket 1 (straight
+/// play-by-play), Cheeky = bucket 2 (dry Australian banter, strictly
+/// clean), and a third tier in bucket 3 whose content and name depend on
+/// the pack the target bundles: see `AnnouncerTopTier`. Targets with
+/// `AppGame.config.allowsSpicyTier` off never show or bundle a third tier.
+/// The case names (`fun`, `spicy`) are the stored identifiers and predate
+/// the listener-facing names; do not rename the raw values.
 enum AnnouncerStyle: Int, CaseIterable, Identifiable {
     case classic = 1
     case fun = 2
@@ -41,9 +73,9 @@ enum AnnouncerStyle: Int, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .classic: return "Classic"
-        case .fun: return "Fun"
-        case .spicy: return "Spicy"
+        case .classic: return String(localized: "Classic")
+        case .fun: return String(localized: "Cheeky")
+        case .spicy: return (AnnouncerTopTier.bundled ?? .spicy).displayName
         }
     }
 
@@ -78,15 +110,12 @@ extension AppSettings {
             // "can't choose anything but Fun" bug). Do NOT touch this
             // 1/2/3 raw mapping again — see the bug above.
             let decoded = AnnouncerStyle(rawValue: announcerStyle) ?? (announcerStyle >= 4 ? .spicy : .classic)
-            // Clean targets (WizardKeeper, OhHellKeeper) hide Spicy from
-            // Settings and never bundle its clips — see
+            // A target without a third tier (OhHellKeeper) hides it from
+            // Settings and never bundles its clips: see
             // `AppGame.config.allowsSpicyTier`. A store that already has
-            // 3 saved (e.g. carried over from a device that once ran
-            // TrashTalkKeeper, or a future re-toggle) reads back as Fun on
-            // a clean target instead. The stored raw value is left alone
-            // here — only the getter's return value downgrades — so
-            // switching back to a spicy-capable target later doesn't need
-            // the user to reselect Spicy.
+            // 3 saved reads back as Cheeky there instead. The stored raw
+            // value is left alone: only the getter's return value
+            // downgrades.
             if decoded == .spicy, !AppGame.config.allowsSpicyTier { return .fun }
             return decoded
         }
@@ -1036,11 +1065,15 @@ final class AnnouncerPlayer: ObservableObject {
         if let url = Bundle.main.url(forResource: "\(voice)/\(basename)", withExtension: "mp3", subdirectory: "Announcer") {
             return url
         }
-        if let url = Bundle.main.url(forResource: basename, withExtension: "mp3", subdirectory: "AnnouncerSpicy/\(voice)") {
-            return url
-        }
-        if let url = Bundle.main.url(forResource: "\(voice)/\(basename)", withExtension: "mp3", subdirectory: "AnnouncerSpicy") {
-            return url
+        // Tier-3 packs: a target bundles at most one of these folders (see
+        // `AnnouncerTopTier`), so whichever is present answers.
+        for pack in ["AnnouncerSavage", "AnnouncerSpicy"] {
+            if let url = Bundle.main.url(forResource: basename, withExtension: "mp3", subdirectory: "\(pack)/\(voice)") {
+                return url
+            }
+            if let url = Bundle.main.url(forResource: "\(voice)/\(basename)", withExtension: "mp3", subdirectory: pack) {
+                return url
+            }
         }
         return nil
     }
@@ -1068,6 +1101,13 @@ final class AnnouncerPlayer: ObservableObject {
     private func play(urls: [URL], attempted: Int) -> Int {
         let missing = attempted - urls.count
         print("Announcer: \(urls.count) segment(s) resolved, \(missing) missing (of \(attempted) attempted)")
+        #if DEBUG
+        // Verification aid: which bundle folder each clip came from.
+        for url in urls {
+            let parts = url.pathComponents
+            print("Announcer clip: \(parts.suffix(3).joined(separator: "/"))")
+        }
+        #endif
         guard !urls.isEmpty else { return 0 }
 
         if let endOfQueueObserver {

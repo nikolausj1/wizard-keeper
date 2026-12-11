@@ -166,9 +166,9 @@ enum AppTheme: Int, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .parchment: return "Parchment"
-        case .cardTable: return "Card Table"
-        case .walnut: return "Walnut"
+        case .parchment: return String(localized: "Parchment")
+        case .cardTable: return String(localized: "Card Table")
+        case .walnut: return String(localized: "Walnut")
         }
     }
 
@@ -288,6 +288,36 @@ extension View {
 /// persisted `AppSettings.appearance` (which `RootView` applies globally),
 /// so the choice sticks and the Settings picker stays in sync. From
 /// `.system` it jumps to the opposite of the current effective scheme.
+/// Ink for icons and labels that sit on the navigation bar's glass capsule.
+/// On the dark-page themes (Card Table, Walnut) in LIGHT mode that capsule
+/// renders pale (about #8AB49F / #AB9D8D), so the usual brass tint or cream
+/// ink drops to roughly 1.1:1 to 2.2:1. A fixed dark espresso reads at 4.5:1
+/// or better on both; everywhere else (Parchment, and dark mode, where the
+/// capsule is dark) the caller's usual color is kept.
+private struct ToolbarInk: ViewModifier {
+    @ObservedObject private var themeManager = ThemeManager.shared
+    @Environment(\.colorScheme) private var colorScheme
+    let fallback: Color?
+
+    func body(content: Content) -> some View {
+        if themeManager.theme.palette.navBarScheme == .dark && colorScheme == .light {
+            content.foregroundStyle(Color(red: 0.169, green: 0.129, blue: 0.094))
+        } else if let fallback {
+            content.foregroundStyle(fallback)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// See `ToolbarInk`. Pass `fallback` where the view already sets its own
+    /// foreground color (the labeled back button, the format button).
+    func toolbarInk(fallback: Color? = nil) -> some View {
+        modifier(ToolbarInk(fallback: fallback))
+    }
+}
+
 struct AppearanceToggleButton: View {
     // Observes the theme so this leaf re-renders on a live theme
     // switch — SwiftUI's diffing would otherwise skip it when its
@@ -299,8 +329,11 @@ struct AppearanceToggleButton: View {
     var body: some View {
         Button(action: toggle) {
             Image(systemName: colorScheme == .dark ? "sun.max.fill" : "moon.fill")
+                .toolbarInk()
         }
-        .accessibilityLabel(colorScheme == .dark ? "Switch to light mode" : "Switch to dark mode")
+        .accessibilityLabel(colorScheme == .dark
+            ? String(localized: "Switch to light mode")
+            : String(localized: "Switch to dark mode"))
     }
 
     private func toggle() {
@@ -321,6 +354,16 @@ enum PlayerPalette {
     /// Total number of distinct colors available in the palette.
     static var count: Int { colors.count }
 
+    /// Spoken name for a swatch (VoiceOver in the color picker).
+    static func name(_ id: Int) -> String {
+        let names = [
+            String(localized: "Indigo"), String(localized: "Teal"), String(localized: "Orange"),
+            String(localized: "Pink"), String(localized: "Purple"), String(localized: "Blue"),
+            String(localized: "Green"), String(localized: "Brown"),
+        ]
+        return names[((id % names.count) + names.count) % names.count]
+    }
+
     /// The color for a given `colorId`. Out-of-range ids wrap rather than
     /// crash, since ids are plain, unchecked `Int`s in the persistence layer.
     static func color(_ id: Int) -> Color {
@@ -333,13 +376,13 @@ enum PlayerPalette {
 /// hyphen), and always carry an explicit sign.
 enum ScoreFormat {
     static func delta(_ value: Int) -> String {
-        value >= 0 ? "+\(value)" : "\u{2212}\(abs(value))"
+        value >= 0 ? "+\(value.formatted(.number.grouping(.never)))" : "\u{2212}\(abs(value).formatted(.number.grouping(.never)))"
     }
 
     /// Plain score (no explicit plus), but negatives still use the true
     /// minus sign — "−10", never "-10".
     static func score(_ value: Int) -> String {
-        value < 0 ? "\u{2212}\(abs(value))" : "\(value)"
+        value < 0 ? "\u{2212}\(abs(value).formatted(.number.grouping(.never)))" : value.formatted(.number.grouping(.never))
     }
 }
 
@@ -411,6 +454,15 @@ struct PrimaryActionButton: View {
     @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 17
     @ObservedObject private var themeManager = ThemeManager.shared
 
+    /// Disabled label color. The system tertiary label is dark on dark green
+    /// (about 1.2:1) on Card Table and Walnut, so those themes use their
+    /// cream ink at 75% (about 3.6:1 or better); Parchment is unchanged.
+    private var disabledText: Color {
+        themeManager.theme.palette.navBarScheme == .dark
+            ? Color.espressoInk.opacity(0.75)
+            : Color(.tertiaryLabel)
+    }
+
     var body: some View {
         Button(action: action) {
             Text(title)
@@ -418,7 +470,7 @@ struct PrimaryActionButton: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
         }
-        .foregroundStyle(isDisabled ? Color(.tertiaryLabel) : Color.ctaText)
+        .foregroundStyle(isDisabled ? disabledText : Color.ctaText)
         .background(isDisabled ? Color.warmDisabled : Color.ctaFill)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .disabled(isDisabled)
@@ -444,6 +496,8 @@ struct AnnounceHeroButton: View {
     /// broadcast recaps what just happened). Pass 0 before any round has
     /// been completed; the label then drops the number (pregame call).
     var roundNumber: Int = 0
+    /// Replaces the idle label outright (Final Results' "Hear the Call").
+    var idleTitleOverride: String? = nil
     var action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -455,13 +509,16 @@ struct AnnounceHeroButton: View {
     private var pulsing: Bool { !isPlaying && !reduceMotion }
 
     private var idleTitle: String {
-        roundNumber > 0 ? "Play Round \(roundNumber) Commentary" : "Play Commentary"
+        if let idleTitleOverride { return idleTitleOverride }
+        return roundNumber > 0
+            ? String(localized: "Play Round \(roundNumber) Commentary")
+            : String(localized: "Play Commentary")
     }
 
     var body: some View {
         Button(action: action) {
             Label(
-                isPlaying ? "Stop" : idleTitle,
+                isPlaying ? String(localized: "Stop") : idleTitle,
                 systemImage: isPlaying ? "stop.fill" : "speaker.wave.2.fill"
             )
             .font(.system(size: titleSize, weight: .bold))
@@ -498,18 +555,21 @@ struct AnnounceHeroButton: View {
     }
 }
 
-/// Shared bid/tricks stepper matching the mockup's `.stepnum` + `.stepper`:
-/// the numeric value sits left of a single pill (32pt tall, 8pt corner
-/// radius, indigo-tint background) split into a minus button, a hairline
-/// divider, and a plus button. The pill's visual footprint never changes
-/// size — buttons at the range bounds simply fade rather than shrinking or
-/// hiding the control — while each button's actual tap target is padded
-/// out to 44pt tall (via a fixed frame + `.contentShape`) even though the
-/// visible pill is only 32pt, so the enlarged hit area doesn't affect the
-/// pill's rendered size.
+/// Shared bid/tricks stepper: the numeric value sits left of a single pill
+/// (8pt corner radius, tinted background) split into a minus button, a
+/// hairline divider, and a plus button. The pill's visual footprint never
+/// changes size: buttons at the range bounds simply fade rather than
+/// shrinking or hiding the control, while each button's tap target is a
+/// full 44pt square.
+///
+/// An entry that has not been answered yet is `dimmed`: the value shows as
+/// a faded number in a dashed slot. When `onConfirmDimmed` is set, that
+/// slot is itself a button, so recording a zero is one obvious tap on the
+/// 0 (minus still works too). Once answered the slot outline goes away and
+/// the number turns solid.
 struct SegmentedStepper: View {
     // Observes the theme so this leaf re-renders on a live theme
-    // switch — SwiftUI's diffing would otherwise skip it when its
+    // switch: SwiftUI's diffing would otherwise skip it when its
     // stored inputs are unchanged, leaving stale palette colors.
     @ObservedObject private var themeManager = ThemeManager.shared
     var displayValue: Int
@@ -518,27 +578,30 @@ struct SegmentedStepper: View {
     var plusEnabled: Bool
     var onMinus: () -> Void
     var onPlus: () -> Void
+    /// Commits the dimmed value as shown (in practice: zero).
+    var onConfirmDimmed: (() -> Void)? = nil
+    /// What this stepper edits, for VoiceOver ("Kelly's bid").
+    var subject: String = ""
 
-    // The value is the "big number" of the stepper — scale it (and the
-    // min-width that keeps it from cramping the pill) with Dynamic Type;
-    // the pill and its 44pt tap targets stay fixed, per design.
+    // The value is the "big number" of the stepper: scale it with Dynamic
+    // Type; the slot, the pill, and the 44pt tap targets stay fixed.
     @ScaledMetric(relativeTo: .largeTitle) private var valueSize: CGFloat = 26
-    @ScaledMetric(relativeTo: .largeTitle) private var valueMinWidth: CGFloat = 34
 
     var body: some View {
-        HStack(spacing: 14) {
-            Text("\(displayValue)")
-                .font(.system(size: valueSize, weight: .heavy))
-                .monospacedDigit()
-                .foregroundStyle(dimmed ? Color(.tertiaryLabel) : .primary)
-                .frame(minWidth: valueMinWidth, alignment: .center)
+        // 44pt slot + 4pt gap: the same overall width as the stepper had
+        // before the slot became a tap target, so tight rows (Enter Tricks
+        // at six players) keep fitting on one line.
+        HStack(spacing: 4) {
+            valueSlot
 
             HStack(spacing: 0) {
                 stepButton(systemName: "minus", enabled: minusEnabled, action: onMinus)
+                    .accessibilityLabel(subject.isEmpty ? String(localized: "Lower") : String(localized: "Lower \(subject)"))
                 Rectangle()
                     .fill(Color.feltGreen.opacity(0.28))
                     .frame(width: 1, height: 36)
                 stepButton(systemName: "plus", enabled: plusEnabled, action: onPlus)
+                    .accessibilityLabel(subject.isEmpty ? String(localized: "Raise") : String(localized: "Raise \(subject)"))
             }
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -548,10 +611,48 @@ struct SegmentedStepper: View {
         }
     }
 
+    private var valueText: some View {
+        Text("\(displayValue)")
+            .font(.system(size: valueSize, weight: .heavy))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(dimmed ? Color(.tertiaryLabel) : .primary)
+            .frame(width: 44, height: 44)
+    }
+
+    @ViewBuilder
+    private var valueSlot: some View {
+        if dimmed, let onConfirmDimmed {
+            Button(action: onConfirmDimmed) {
+                valueText
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(
+                                Color.feltGreen.opacity(0.45),
+                                style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+                            )
+                            .frame(width: 38, height: 38)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(subject.isEmpty
+                ? String(localized: "Set to \(displayValue)")
+                : String(localized: "Set \(subject) to \(displayValue)"))
+            .accessibilityIdentifier("confirmDimmedValue")
+        } else {
+            valueText
+                .accessibilityLabel(subject.isEmpty
+                    ? "\(displayValue)"
+                    : String(localized: "\(subject): \(displayValue)"))
+        }
+    }
+
     private func stepButton(systemName: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             // The frame + contentShape live INSIDE the button label so the
-            // full 44×44 area is genuinely tappable — applied outside the
+            // full 44×44 area is genuinely tappable: applied outside the
             // Button they'd only pad layout, not the hit target.
             Image(systemName: systemName)
                 .font(.system(size: 14, weight: .bold))
@@ -607,6 +708,20 @@ struct GameStanding: Identifiable {
     let total: Int
     let delta: Int?
     let isLeader: Bool
+}
+
+extension GameStanding {
+    /// One VoiceOver sentence for a standings row (iPhone list and iPad
+    /// panel share it): place, name, points, the story line under the name,
+    /// and the last hand's change.
+    func spokenSummary(subtext: String?) -> String {
+        var parts = [[String(localized: "Place \(rank)"), name, Count.points(total)].joined(separator: ", ")]
+        if let subtext { parts.append(subtext) }
+        if let delta {
+            parts.append(String(localized: "Last hand \(ScoreFormat.delta(delta))"))
+        }
+        return parts.joined(separator: ". ")
+    }
 }
 
 /// Derives `GameStanding` rows for a `Game`: ranks via

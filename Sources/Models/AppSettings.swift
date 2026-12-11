@@ -127,6 +127,9 @@ final class AppSettings {
         // dealer" plays it on). A store that already has a settings record
         // keeps whatever value it holds, even across an app-target switch.
         let settings = AppSettings(hookRuleEnabled: AppGame.config.hookDefaultOn)
+        // New installs start on the Cheeky announcer (style 2): the banter
+        // is the point of the app. Existing stores keep their pick.
+        settings.announcerStyle = 2
         context.insert(settings)
         return settings
     }

@@ -439,6 +439,81 @@ check("ohHell schedule 4p up-only: 13 rounds", GameVariant.ohHell.schedule(4, fa
 check("wizard variant scoring matches engine",
       GameVariant.wizard.roundScore(2, 2, false), WizardEngine.roundScore(bid: 2, tricksTaken: 2))
 
+// MARK: GameInsights.playerTrends (Scoreboard subtext)
+do {
+    typealias Line = GameInsights.PlayerLine
+    // Scores per round: hit bid 1 = +30, hit bid 0 = +20, miss by 1 = -10.
+    let hit1 = (bid: 1, tricksTaken: 1)
+    let hit0 = (bid: 0, tricksTaken: 0)
+    let miss = (bid: 1, tricksTaken: 0)
+
+    check("playerTrends: no rounds → all nil",
+          GameInsights.playerTrends(players: [Line(name: "A", entries: []), Line(name: "B", entries: [])]),
+          [nil, nil])
+
+    // Round 1 only: nothing notable yet (perfect needs 2 rounds).
+    check("playerTrends: one round → all nil",
+          GameInsights.playerTrends(players: [Line(name: "A", entries: [hit1]), Line(name: "B", entries: [miss])]),
+          [nil, nil])
+
+    // A leads four straight rounds but has one miss, so the led streak shows.
+    let a4 = Line(name: "A", entries: [hit1, hit1, miss, hit1])   // 30, 60, 50, 80
+    let b4 = Line(name: "B", entries: [hit0, miss, hit0, miss])   // 20, 10, 30, 20
+    let c4 = Line(name: "C", entries: [miss, miss, miss, miss])   // -10, -20, -30, -40
+    let four = GameInsights.playerTrends(players: [a4, b4, c4])
+    check("playerTrends: led streak", four[0], .ledStreak(rounds: 4))
+    check("playerTrends: nothing notable → nil", four[1], nil)
+    check("playerTrends: cold streak beats last-place stint", four[2], .coldStreak(misses: 4))
+
+    // A perfect leader: the led streak is the headline on the leader's row.
+    let p3 = Line(name: "P", entries: [hit1, hit1, hit1])
+    let q3 = Line(name: "Q", entries: [miss, hit0, miss])
+    check("playerTrends: led streak outranks perfect for the leader",
+          GameInsights.playerTrends(players: [p3, q3])[0], .ledStreak(rounds: 3))
+    // A perfect player who is not leading still shows the perfect record.
+    let hit2 = (bid: 2, tricksTaken: 2)
+    let big = Line(name: "B", entries: [hit2, hit2])
+    let small = Line(name: "S", entries: [hit0, hit0])
+    check("playerTrends: perfect shows for a non-leader",
+          GameInsights.playerTrends(players: [big, small])[1], .perfect(rounds: 2))
+
+    // B overtakes A in the last round.
+    let lead1 = Line(name: "A", entries: [hit1, miss, miss])       // 30, 20, 10
+    let lead2 = Line(name: "B", entries: [hit0, miss, hit1])       // 20, 10, 40
+    let took = GameInsights.playerTrends(players: [lead1, lead2])
+    check("playerTrends: took the lead", took[1], .tookLead)
+    check("playerTrends: overtaken player shows cold streak", took[0], .coldStreak(misses: 2))
+
+    // Hot streak (3 hits after a miss), not leading.
+    let hot = Line(name: "H", entries: [miss, hit0, hit0, hit0])   // -10, 10, 30, 50
+    let top = Line(name: "T", entries: [hit1, hit1, hit1, miss])   // 30, 60, 90, 80
+    let hotTrends = GameInsights.playerTrends(players: [hot, top])
+    check("playerTrends: hot streak", hotTrends[0], .hotStreak(hits: 3))
+    check("playerTrends: leader with a miss, 4 rounds on top", hotTrends[1], .ledStreak(rounds: 4))
+
+    // Sole last for 3+ rounds without a current cold streak.
+    let l1 = Line(name: "L", entries: [miss, miss, miss, hit0])    // -10, -20, -30, -10
+    let l2 = Line(name: "M", entries: [hit1, miss, hit1, miss])    // 30, 20, 50, 40
+    let l3 = Line(name: "N", entries: [hit0, hit0, miss, hit0])    // 20, 40, 30, 50
+    let lastTrends = GameInsights.playerTrends(players: [l1, l2, l3])
+    check("playerTrends: last since round 1", lastTrends[0], .lastSince(round: 1))
+    check("playerTrends: took lead in final round", lastTrends[2], .tookLead)
+
+    // Tied leaders: nobody "leads", so no lead story.
+    let t1 = Line(name: "X", entries: [hit1, miss, hit1])
+    let t2 = Line(name: "Y", entries: [hit1, miss, hit1])
+    check("playerTrends: tied leaders → nil",
+          GameInsights.playerTrends(players: [t1, t2]), [nil, nil])
+
+    // Mid-game joiner (shorter history): position stories are skipped,
+    // personal streaks still report.
+    let joiner = Line(name: "J", entries: [hit0, hit0])
+    let vet = Line(name: "V", entries: [hit1, hit1, miss, miss])
+    let mixed = GameInsights.playerTrends(players: [vet, joiner])
+    check("playerTrends: misaligned → veteran cold streak", mixed[0], .coldStreak(misses: 2))
+    check("playerTrends: misaligned → joiner perfect", mixed[1], .perfect(rounds: 2))
+}
+
 // MARK: Result
 if failures == 0 {
     print("OK — all \(checks) checks passed")

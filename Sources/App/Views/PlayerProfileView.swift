@@ -33,8 +33,7 @@ struct PlayerProfileView: View {
 
     private var winPctText: String {
         guard gamesPlayed > 0 else { return "\u{2014}" }
-        let pct = Int((Double(wins) / Double(gamesPlayed) * 100).rounded())
-        return "\(pct)%"
+        return (Double(wins) / Double(gamesPlayed)).formatted(.percent.precision(.fractionLength(0)))
     }
 
     private var finalTotals: [Int] {
@@ -64,12 +63,11 @@ struct PlayerProfileView: View {
             }
         }
         guard total > 0 else { return "\u{2014}" }
-        let pct = Int((Double(exact) / Double(total) * 100).rounded())
-        return "\(pct)%"
+        return (Double(exact) / Double(total)).formatted(.percent.precision(.fractionLength(0)))
     }
 
     private var addedText: String {
-        "Added \(player.createdAt.formatted(date: .abbreviated, time: .omitted))"
+        String(localized: "Added \(player.createdAt.formatted(date: .abbreviated, time: .omitted))")
     }
 
     private var otherPlayerNames: [String] {
@@ -109,6 +107,7 @@ struct PlayerProfileView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Edit") { showEdit = true }
+                    .toolbarInk()
             }
         }
         .sheet(isPresented: $showEdit) {
@@ -131,12 +130,12 @@ struct PlayerProfileView: View {
     private var statsGrid: some View {
         let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
         return LazyVGrid(columns: columns, spacing: 10) {
-            StatCard(label: "Games Played", value: "\(gamesPlayed)")
-            StatCard(label: "Wins", value: "\(wins)")
-            StatCard(label: "Win %", value: winPctText)
-            StatCard(label: "Avg Score", value: avgScoreText)
-            StatCard(label: "Best Game", value: bestGameText)
-            StatCard(label: "Exact-Bid Rate", value: exactBidRateText)
+            StatCard(label: String(localized: "Games Played"), value: gamesPlayed.formatted())
+            StatCard(label: String(localized: "Wins"), value: wins.formatted())
+            StatCard(label: String(localized: "Win %"), value: winPctText)
+            StatCard(label: String(localized: "Avg Score"), value: avgScoreText)
+            StatCard(label: String(localized: "Best Game"), value: bestGameText)
+            StatCard(label: String(localized: "Exact-Bid Rate"), value: exactBidRateText)
         }
     }
 
@@ -165,7 +164,7 @@ private struct StatCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
 
-            Text(label.uppercased())
+            Text(label.localizedUppercase)
                 .font(.system(size: labelSize, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
@@ -176,6 +175,9 @@ private struct StatCard: View {
                 .fill(Color.cardSurface)
         )
         .warmCardShadow()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 }
 
@@ -257,16 +259,18 @@ private struct EditPlayerSheet: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(PlayerPalette.name(id))
+        .accessibilityAddTraits(colorId == id ? .isSelected : [])
     }
 
     private func attemptSave() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            errorMessage = "Enter a name."
+            errorMessage = String(localized: "Enter a name.")
             return
         }
         guard !existingNames.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
-            errorMessage = "A player named \u{201C}\(trimmed)\u{201D} already exists."
+            errorMessage = String(localized: "A player named \u{201C}\(trimmed)\u{201D} already exists.")
             return
         }
         player.name = trimmed
@@ -277,7 +281,7 @@ private struct EditPlayerSheet: View {
 
 #Preview {
     NavigationStack {
-        PlayerProfileView(player: Player(name: "Kelly", colorId: 1))
+        PlayerProfileView(player: Player(name: "Emma", colorId: 1))
     }
     .tint(.feltGreen)
     .modelContainer(for: [Player.self, Game.self, Round.self, AppSettings.self], inMemory: true)

@@ -40,14 +40,7 @@ enum GameTrends {
     /// leaves participants' entry counts misaligned), so Trends is never
     /// silently empty mid-game.
     private static func trendInsights(game: Game, completedRounds: [Round]) -> [GameInsights.Insight] {
-        let lines = game.participants.map { participant -> GameInsights.PlayerLine in
-            let entries = completedRounds.compactMap { round -> (bid: Int, tricksTaken: Int)? in
-                guard let entry = round.entries.first(where: { $0.playerId == participant.playerId }),
-                      let bid = entry.bid, let tricksTaken = entry.tricksTaken else { return nil }
-                return (bid, tricksTaken)
-            }
-            return GameInsights.PlayerLine(name: participant.displayNameSnapshot, entries: entries)
-        }
+        let lines = playerLines(game: game, completedRounds: completedRounds)
         let broadcast = GameInsights.broadcastInsights(
             players: lines,
             totalRounds: game.totalRounds,
@@ -55,6 +48,64 @@ enum GameTrends {
         )
         if !broadcast.isEmpty { return broadcast }
         return GameInsights.insights(players: lines, maxCount: 3, bigRoundThreshold: AppGame.config.bigRoundThreshold)
+    }
+
+    /// Each participant's completed-round (bid, tricksTaken) history, in
+    /// seating order: the engine's input shape for every insight call.
+    private static func playerLines(game: Game, completedRounds: [Round]) -> [GameInsights.PlayerLine] {
+        game.participants.map { participant -> GameInsights.PlayerLine in
+            let entries = completedRounds.compactMap { round -> (bid: Int, tricksTaken: Int)? in
+                guard let entry = round.entries.first(where: { $0.playerId == participant.playerId }),
+                      let bid = entry.bid, let tricksTaken = entry.tricksTaken else { return nil }
+                return (bid, tricksTaken)
+            }
+            return GameInsights.PlayerLine(name: participant.displayNameSnapshot, entries: entries)
+        }
+    }
+
+    /// The line under each player's name in the Scoreboard standings,
+    /// keyed by player id. A running story when the engine has one
+    /// ("Has led for 4 straight rounds", "Missed 3 in a row"), otherwise
+    /// plain score math against the leader ("30 pts behind leader").
+    /// Before the first hand is scored only the reigning champ gets a
+    /// line; everyone else has no entry.
+    ///
+    /// `standings` are the rows already on screen, so the math fallback
+    /// can never disagree with the totals beside it.
+    static func standingSubtexts(for game: Game, standings: [GameStanding], in modelContext: ModelContext) -> [UUID: String] {
+        let completedRounds = game.orderedRounds.filter { $0.phase == .complete }
+        var result: [UUID: String] = [:]
+
+        guard !completedRounds.isEmpty else {
+            if let champ = pregameInsights(game: game, in: modelContext).first(where: { $0.kind == .reigningChamp }),
+               let participant = game.participants.first(where: { $0.displayNameSnapshot == champ.playerName }) {
+                result[participant.playerId] = String(localized: "Won the last game")
+            }
+            return result
+        }
+
+        let trends = GameInsights.playerTrends(players: playerLines(game: game, completedRounds: completedRounds))
+        let leaderTotal = standings.map(\.total).max() ?? 0
+        let leaderCount = standings.filter { $0.total == leaderTotal }.count
+        let runnerUpTotal = standings.map(\.total).filter { $0 < leaderTotal }.max()
+
+        for (index, participant) in game.participants.enumerated() {
+            guard let standing = standings.first(where: { $0.id == participant.playerId }) else { continue }
+            if index < trends.count, let trend = trends[index] {
+                result[participant.playerId] = trend.subtext
+            } else if standing.total == leaderTotal {
+                if leaderCount > 1 {
+                    result[participant.playerId] = String(localized: "Tied for the lead")
+                } else if let runnerUpTotal {
+                    result[participant.playerId] = String(localized: "Leads by \(leaderTotal - runnerUpTotal)")
+                } else {
+                    result[participant.playerId] = String(localized: "Leader")
+                }
+            } else {
+                result[participant.playerId] = String(localized: "\(leaderTotal - standing.total) pts behind leader")
+            }
+        }
+        return result
     }
 
     /// Trends before round 1's first entry: not engine-derived (there's no
@@ -77,7 +128,7 @@ enum GameTrends {
            let winner = game.participants.first(where: { $0.playerId == winnerId }) {
             insights.append(GameInsights.Insight(
                 icon: "crown.fill",
-                text: "\(winner.displayNameSnapshot) won the last game",
+                text: String(localized: "\(winner.displayNameSnapshot) won the last game"),
                 priority: 0,
                 kind: .reigningChamp,
                 playerName: winner.displayNameSnapshot,
@@ -87,7 +138,7 @@ enum GameTrends {
 
         insights.append(GameInsights.Insight(
             icon: "sparkles",
-            text: "Fresh scorepad — \(game.totalRounds) rounds ahead",
+            text: String(localized: "Fresh scorepad: \(game.totalRounds) rounds ahead"),
             priority: 1,
             kind: .freshGame,
             playerName: "",
@@ -101,7 +152,7 @@ enum GameTrends {
         if !completed.isEmpty {
             insights.append(GameInsights.Insight(
                 icon: "book.closed.fill",
-                text: "Game #\(completed.count + 1) for this table",
+                text: String(localized: "Game #\(completed.count + 1) for this table"),
                 priority: 2,
                 kind: .freshGame,
                 playerName: "",
@@ -122,5 +173,26 @@ enum GameTrends {
         return allGames
             .filter { $0.status == .completed }
             .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+    }
+}
+
+extension GameInsights.PlayerTrend {
+    /// The Scoreboard wording for this trend: no name (the row already
+    /// shows it), short enough for one line under it.
+    var subtext: String {
+        switch self {
+        case .tookLead:
+            return String(localized: "Just took the lead")
+        case .perfect(let rounds):
+            return String(localized: "Hit every bid, \(rounds) for \(rounds)")
+        case .ledStreak(let rounds):
+            return String(localized: "Has led for \(rounds) straight rounds")
+        case .hotStreak(let hits):
+            return String(localized: "On a \(hits)-hit streak")
+        case .coldStreak(let misses):
+            return String(localized: "Missed \(misses) in a row")
+        case .lastSince(let round):
+            return String(localized: "In last since round \(round)")
+        }
     }
 }

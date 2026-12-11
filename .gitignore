@@ -19,3 +19,7 @@ PRD Template.md
 _inbox/
 _review/
 __pycache__/
+
+# Showcase captures: media stays local, only the manifest is tracked
+showcase/*
+!showcase/MANIFEST.md

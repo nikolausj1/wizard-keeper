@@ -52,11 +52,11 @@ struct AddPlayerSheet: View {
     private func attemptAdd() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            errorMessage = "Enter a name."
+            errorMessage = String(localized: "Enter a name.")
             return
         }
         guard !existingNames.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
-            errorMessage = "A player named \u{201C}\(trimmed)\u{201D} already exists."
+            errorMessage = String(localized: "A player named \u{201C}\(trimmed)\u{201D} already exists.")
             return
         }
         onAdd(trimmed, nextColorId)
@@ -65,6 +65,6 @@ struct AddPlayerSheet: View {
 }
 
 #Preview {
-    AddPlayerSheet(existingNames: ["Justin", "Kelly"], nextColorId: 2) { _, _ in }
+    AddPlayerSheet(existingNames: ["Oscar", "Emma"], nextColorId: 2) { _, _ in }
         .tint(.feltGreen)
 }

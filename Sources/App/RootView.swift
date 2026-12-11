@@ -15,17 +15,21 @@ import UIKit
 /// round 5 is complete in that seed, so it lands in edit mode). `game`
 /// paired with `-demoFreshGame` instead of `-demoMidGame`/`-demoFinal`
 /// lands on a zero-round in-progress game, showing the Trends section's
-/// pregame path.
+/// pregame path. `format` (pair with `-demoMidGame`) presents the Game
+/// Format sheet over the demo game, and `newGameSeated` shows New Game with
+/// every seeded demo player already seated (seeded like `newGame`).
+/// `-demoBids` (Debug only; pair with `-uiScreen bidding -demoMidGame`) opens
+/// Place Bids with the first three players in bid order already at 2, 3 and 1.
 struct RootView: View {
     private static let uiScreen = WizardKeeperApp.launchArgumentValue(
-        "-uiScreen", in: ProcessInfo.processInfo.arguments
+        "-uiScreen", in: WizardKeeperApp.launchArguments
     )
 
     /// Sim-verify hook: `-uiTheme parchment|cardTable|walnut` forces a
     /// color theme for screenshots, overriding the persisted setting —
     /// same spirit as `-uiScreen`.
     private static let uiTheme: AppTheme? = {
-        switch WizardKeeperApp.launchArgumentValue("-uiTheme", in: ProcessInfo.processInfo.arguments) {
+        switch WizardKeeperApp.launchArgumentValue("-uiTheme", in: WizardKeeperApp.launchArguments) {
         case "parchment": .parchment
         case "cardTable": .cardTable
         case "walnut": .walnut
@@ -51,6 +55,8 @@ struct RootView: View {
     // through `DemoGameHost`/etc.'s own `@Environment(\.modelContext)`.
     @Environment(\.modelContext) private var modelContext
 
+    @State private var showStoreRecoveryAlert = WizardKeeperApp.didRecoverFromStoreFailure
+
     private var preferredColorScheme: ColorScheme? {
         switch settingsRecords.first?.appearance ?? .system {
         case .system: return nil
@@ -73,6 +79,11 @@ struct RootView: View {
         // `ThemePalette.navBarScheme`); Parchment passes nil = system.
         .toolbarColorScheme(themeManager.theme.palette.navBarScheme, for: .navigationBar)
         .preferredColorScheme(preferredColorScheme)
+        .alert("Saved games could not be opened", isPresented: $showStoreRecoveryAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("\(AppGame.config.displayName) started fresh. Your earlier data was kept in a backup on this device.")
+        }
         .onAppear(perform: fireAnnouncerTestIfNeeded)
         .onAppear(perform: fireRecapDumpIfNeeded)
         .onAppear(perform: loadPersistedTheme)
@@ -102,25 +113,36 @@ struct RootView: View {
     /// lead can confirm clip resolution ran from `simctl` console logs
     /// alone — no tapping required. `standings` is already sorted best to
     /// worst, same contract `GameView`/`ScorepadGridView` uphold via
-    /// `StandingsCalculator`. The `.perfect` insight for Kelly (the
+    /// `StandingsCalculator`. The `.perfect` insight for Emma (the
     /// leader) is the punchline candidate; the `.freshGame` insight
     /// (empty `playerName`, no juice kind, not `.leadChange`) is there to
     /// prove a non-qualifying insight is correctly ignored for the
     /// punchline slot.
     private func fireAnnouncerTestIfNeeded() {
-        guard ProcessInfo.processInfo.arguments.contains("-announcerTest") else { return }
+        guard WizardKeeperApp.launchArguments.contains("-announcerTest") else { return }
+        // `-announcerStyle 1|2|3` picks the tier (default Cheeky) and
+        // `-announcerNames "A,B,C"` the table (default Emma,Oscar), so a
+        // run can prove the third tier resolves and that accented names
+        // ("Jürgen", "Zoë") find their clips.
+        let arguments = WizardKeeperApp.launchArguments
+        let style = WizardKeeperApp.launchArgumentValue("-announcerStyle", in: arguments)
+            .flatMap { Int($0) }.flatMap { AnnouncerStyle(rawValue: $0) } ?? .fun
+        let names = (WizardKeeperApp.launchArgumentValue("-announcerNames", in: arguments) ?? "Emma,Oscar")
+            .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            let standings: [(name: String, total: Int)] = [
-                (name: "Kelly", total: 130),
-                (name: "Justin", total: 90),
-            ]
+            let standings: [(name: String, total: Int)] = names.enumerated().map { index, name in
+                (name: name, total: max(130 - index * 40, 10))
+            }
+            let first = names.first ?? "Emma"
+            let second = names.count > 1 ? names[1] : first
             let insights = [
                 GameInsights.Insight(
                     icon: "checkmark.seal.fill",
                     text: "Announcer test",
                     priority: 0,
                     kind: .perfect,
-                    playerName: "Kelly",
+                    playerName: first,
                     value: 7
                 ),
                 GameInsights.Insight(
@@ -128,7 +150,7 @@ struct RootView: View {
                     text: "Announcer test",
                     priority: 1,
                     kind: .coldStreak,
-                    playerName: "Justin",
+                    playerName: second,
                     value: 3
                 ),
                 GameInsights.Insight(
@@ -141,7 +163,7 @@ struct RootView: View {
                 ),
             ]
             let segments = AnnouncerPlayer.shared.announceRoundUpdate(
-                roundNumber: 3, standings: standings, insights: insights, voice: .charlie, style: .fun
+                roundNumber: 3, standings: standings, insights: insights, voice: .charlie, style: style
             )
             print("announcer test fired, segments: \(segments)")
         }
@@ -156,7 +178,7 @@ struct RootView: View {
     /// chart be inspected from a `simctl`-launched build without tapping
     /// through to Final Results.
     private func fireRecapDumpIfNeeded() {
-        guard ProcessInfo.processInfo.arguments.contains("-recapDump") else { return }
+        guard WizardKeeperApp.launchArguments.contains("-recapDump") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             guard
                 let game = try? modelContext.fetch(FetchDescriptor<Game>()).first,
@@ -173,6 +195,10 @@ struct RootView: View {
         switch Self.uiScreen {
         case "newGame":
             NewGameView()
+        case "newGameSeated":
+            NewGameView(seatAllOnAppear: true)
+        case "format":
+            DemoGameHost { DemoFormatSheetHost(game: $0) }
         case "game", "final":
             DemoGameHost { GameView(game: $0) }
         case "bidding":
@@ -186,7 +212,7 @@ struct RootView: View {
         case "gameDetail":
             DemoCompletedGameHost { GameDetailView(game: $0) }
         case "playerProfile":
-            DemoPlayerHost(name: "Kelly") { PlayerProfileView(player: $0) }
+            DemoPlayerHost(name: "Emma") { PlayerProfileView(player: $0) }
         case "settings":
             SettingsView()
         case "editRound":
@@ -214,6 +240,18 @@ private struct DemoGameHost<Content: View>: View {
                 description: Text("Pass -demoMidGame or -demoFinal alongside -uiScreen.")
             )
         }
+    }
+}
+
+/// Sim-verify only (`-uiScreen format`): the scoreboard with the Game
+/// Format sheet already presented.
+private struct DemoFormatSheetHost: View {
+    let game: Game
+    @State private var showing = true
+
+    var body: some View {
+        GameView(game: game)
+            .sheet(isPresented: $showing) { GameFormatSheet(game: game) }
     }
 }
 

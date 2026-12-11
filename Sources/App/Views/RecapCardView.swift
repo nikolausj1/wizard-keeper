@@ -45,7 +45,11 @@ struct RecapData {
     /// "\(winnerNames) Wins!" or "Game Complete" when there's no winner
     /// (e.g. an all-tie edge case with no seeded rounds).
     var headline: String {
-        winnerNames.isEmpty ? "Game Complete" : "\(winnerNames) Wins!"
+        if winnerNames.isEmpty { return String(localized: "Game Complete") }
+        let winnerCount = standings.filter(\.isWinner).count
+        return winnerCount > 1
+            ? String(localized: "\(winnerNames) Win!")
+            : String(localized: "\(winnerNames) Wins!")
     }
 }
 
@@ -536,7 +540,7 @@ enum RecapCardRenderer {
             dateText = Date().formatted(date: .abbreviated, time: .omitted)
         }
 
-        let roundsText = "\(game.totalRounds) round\(game.totalRounds == 1 ? "" : "s")"
+        let roundsText = String(localized: "\(game.totalRounds) rounds")
 
         // `colorIdSnapshot` lives on `Participant`, not `GameStanding` —
         // look it up by id so both `rows` and `series` below can carry a
@@ -606,24 +610,24 @@ enum RecapCardRenderer {
 
 #Preview {
     RecapCardView(data: RecapData(
-        winnerNames: "Kelly",
+        winnerNames: "Emma",
         dateText: "Jul 10, 2026",
         roundsText: "15 rounds",
         standings: [
-            RecapData.Row(rank: 1, name: "Kelly", total: 310, isWinner: true, colorId: 1),
-            RecapData.Row(rank: 2, name: "Justin", total: 260, isWinner: false, colorId: 0),
-            RecapData.Row(rank: 3, name: "Dave", total: 150, isWinner: false, colorId: 2),
-            RecapData.Row(rank: 4, name: "Nan", total: 40, isWinner: false, colorId: 3),
+            RecapData.Row(rank: 1, name: "Emma", total: 310, isWinner: true, colorId: 1),
+            RecapData.Row(rank: 2, name: "Oscar", total: 260, isWinner: false, colorId: 0),
+            RecapData.Row(rank: 3, name: "Max", total: 150, isWinner: false, colorId: 2),
+            RecapData.Row(rank: 4, name: "Lena", total: 40, isWinner: false, colorId: 3),
         ],
         series: [
-            RecapData.Series(name: "Kelly", colorId: 1, isWinner: true, points: [0, 0, 0, 0, 80, 80, 130, 180, 180, 180, 230, 230, 260, 260, 310, 310]),
-            RecapData.Series(name: "Justin", colorId: 0, isWinner: false, points: [0, 30, 30, 30, 30, 30, 80, 130, 150, 170, 170, 190, 190, 220, 220, 260]),
-            RecapData.Series(name: "Dave", colorId: 2, isWinner: false, points: [0, 0, 0, 0, 0, -70, -70, -70, -20, -20, 30, 80, 80, 130, 150, 150]),
-            RecapData.Series(name: "Nan", colorId: 3, isWinner: false, points: [0, 0, -10, -20, -20, -20, -40, -70, -10, 40, 40, 40, 40, 40, 40, 40]),
+            RecapData.Series(name: "Emma", colorId: 1, isWinner: true, points: [0, 0, 0, 0, 80, 80, 130, 180, 180, 180, 230, 230, 260, 260, 310, 310]),
+            RecapData.Series(name: "Oscar", colorId: 0, isWinner: false, points: [0, 30, 30, 30, 30, 30, 80, 130, 150, 170, 170, 190, 190, 220, 220, 260]),
+            RecapData.Series(name: "Max", colorId: 2, isWinner: false, points: [0, 0, 0, 0, 0, -70, -70, -70, -20, -20, 30, 80, 80, 130, 150, 150]),
+            RecapData.Series(name: "Lena", colorId: 3, isWinner: false, points: [0, 0, -10, -20, -20, -20, -40, -70, -10, 40, 40, 40, 40, 40, 40, 40]),
         ],
         storyLines: [
-            "Kelly has hit every bid (15 for 15)",
-            "Nan's +160 in round 14 is the round of the game",
+            "Emma has hit every bid (15 for 15)",
+            "Lena's +160 in round 14 is the round of the game",
         ]
     ))
     .previewLayout(.fixed(width: RecapCardView.cardSize.width, height: RecapCardView.cardSize.height))

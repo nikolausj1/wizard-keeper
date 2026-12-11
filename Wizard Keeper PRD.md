@@ -1,9 +1,9 @@
 ---
 title: "Wizard Keeper - Product Requirements Document"
 created: 2026-07-10
-modified: 2026-07-10
-version: 1.1
-author: Claude (claude-opus-4-8, claude-fable-5)
+modified: 2026-12-10
+version: 1.3
+author: Claude (claude-opus-4-8, claude-fable-5, claude-fable-5-2)
 tags: [prd, ios, wizard, scorekeeper]
 ---
 
@@ -260,3 +260,34 @@ Verifiable against the running app:
 - Whether "Quick game" should cap the number of rounds or also change which card counts are used (default assumption: play rounds 1..cap).
 - App-icon art direction (the one remaining generated asset; resolve during the Phase 7 `_review/` pick).
 - Whether a light trump-suit memory aid is wanted after using v1 (currently deferred to v2).
+
+## 13. Version 1.0 for the App Store (decisions of 2026-12-10)
+
+This section records what Justin decided on 2026-12-10 for the first public release. Where it conflicts with an earlier section, this section wins. `STATUS.md` tracks progress against it.
+
+**Scope**
+- Ship Wizard Keeper alone. Oh Hell Keeper and Trash Talk stay parked (sibling apps from one codebase risk a Guideline 4.3(a) duplicate flag).
+- Free, no in-app purchase in 1.0. The paid Custom Name Pack is planned for 1.1.
+- English and German interface and store listing. The announcer speaks English in both.
+- Listing name contains the word "scorekeeper"; the home-screen name stays Wizard Keeper. Justin decided to keep the name (2026-12-10); the listing and site carry a non-affiliation line.
+- Privacy and support pages live under `justinnikolaus.com/wizard`.
+
+**Age rating: 13+**
+- The announcer is the reason the app exists in the store, so it is allowed to be funny at the players' expense. Apple files insult humor under Profanity or Crude Humor, and frequent use is 13+.
+- Three styles, chosen in Settings: Classic (straight play-by-play), Cheeky (dry Australian banter, no swearing, the default for new installs), Savage (harder roasts with mild language: bloody, bugger, arse, bastard, crap, piss).
+- The two hard expletives stay out of this app. They exist only in the 18+ Spicy pack, which only the Trash Talk target bundles. `tools/check_clean_bundle.sh <app> 13plus` guards this before any upload.
+- Line rules for every style: no names or numbers inside a punchline, ten words or fewer, never about age, looks or intelligence.
+- The announcer only speaks when the commentary button is tapped. A player whose first name has no recorded clip is called without a name.
+
+**Screens (from the design review of 2026-12-10)**
+- Scoreboard: a Next Hand card (round, cards each, dealer, hands left, Change Game Format) above the standings. Each standings row carries one line under the name: a running story (just took the lead, has led for N rounds, hit every bid, streaks, in last since round N) or, failing that, the score gap. The Trends list is gone. The commentary button stays directly under the standings.
+- Place Bids: a progress panel, the status line under each name, and an unanswered bid shown as a dimmed 0 that can be tapped to record zero. The same tap works when entering tricks and editing a round.
+- Game Format: one sheet shows the top hand and both endings (stop at the top, or count back down to one card) with the hands left for each, and a preview of the coming deals.
+- New Game: numbered seating order, Add Player in its own card, and a Game Format row. This replaces the Quick Game toggle of section 6.
+- Final Results: the winner, a star and the winning score together with the margin over second place, Hear the Call directly underneath in the same brass style as the commentary button, then standings and the Game Story.
+
+**Quality bar added for release**
+- A store that cannot be opened is moved to a backup folder and the app starts fresh instead of crashing.
+- Photo library add permission string for saving a Share the Call video.
+- A privacy manifest declaring no tracking and no collected data. The app makes no network requests.
+- VoiceOver labels on every control, plural-correct text in both languages, and a layout check at the largest standard text size.

@@ -6,7 +6,7 @@ import SwiftData
 /// state directly — see the Build Guide's launch-arg pattern).
 ///
 /// `-demoMidGame` seeds 4 players and a game with rounds 1–7 complete,
-/// landing exact totals (Justin 150, Kelly 180, Dave 90, Nan −10) — the same
+/// landing exact totals (Oscar 150, Emma 180, Max 90, Lena −10) — the same
 /// numbers shown in the Apple Native mockup's Screen D. `-demoFinal` extends
 /// the same game through all 15 rounds and marks it complete.
 ///
@@ -18,20 +18,20 @@ enum DemoData {
         let tricks: [Int]
     }
 
-    private static let demoPlayerNames = ["Justin", "Kelly", "Dave", "Nan"]
+    private static let demoPlayerNames = ["Oscar", "Emma", "Max", "Lena"]
 
     /// Hand-authored rounds 1–7. Each round's tricks sum to its round
     /// number (Wizard invariant: N cards per player means exactly N tricks
     /// total, regardless of player count). Verified against the engine at
     /// seed time via `assert`.
     private static let midGameRoundSpecs: [RoundSpec] = [
-        RoundSpec(bids: [1, 0, 0, 0], tricks: [1, 0, 0, 0]),  // R1 (1 trick): Justin hits bid 1.
-        RoundSpec(bids: [0, 0, 0, 1], tricks: [0, 0, 0, 2]),  // R2 (2 tricks): Nan misses by 1.
-        RoundSpec(bids: [0, 0, 0, 2], tricks: [0, 0, 0, 3]),  // R3 (3 tricks): Nan misses by 1.
-        RoundSpec(bids: [0, 4, 0, 0], tricks: [0, 4, 0, 0]),  // R4 (4 tricks): Kelly hits bid 4.
-        RoundSpec(bids: [0, 0, 2, 0], tricks: [0, 0, 5, 0]),  // R5 (5 tricks): Dave misses by 3.
-        RoundSpec(bids: [0, 0, 0, 4], tricks: [0, 0, 0, 6]),  // R6 (6 tricks): Nan misses by 2.
-        RoundSpec(bids: [0, 0, 0, 4], tricks: [0, 0, 0, 7]),  // R7 (7 tricks): Nan misses by 3.
+        RoundSpec(bids: [1, 0, 0, 0], tricks: [1, 0, 0, 0]),  // R1 (1 trick): Oscar hits bid 1.
+        RoundSpec(bids: [0, 0, 0, 1], tricks: [0, 0, 0, 2]),  // R2 (2 tricks): Lena misses by 1.
+        RoundSpec(bids: [0, 0, 0, 2], tricks: [0, 0, 0, 3]),  // R3 (3 tricks): Lena misses by 1.
+        RoundSpec(bids: [0, 4, 0, 0], tricks: [0, 4, 0, 0]),  // R4 (4 tricks): Emma hits bid 4.
+        RoundSpec(bids: [0, 0, 2, 0], tricks: [0, 0, 5, 0]),  // R5 (5 tricks): Max misses by 3.
+        RoundSpec(bids: [0, 0, 0, 4], tricks: [0, 0, 0, 6]),  // R6 (6 tricks): Lena misses by 2.
+        RoundSpec(bids: [0, 0, 0, 4], tricks: [0, 0, 0, 7]),  // R7 (7 tricks): Lena misses by 3.
     ]
 
     static func seedMidGame(in context: ModelContext) {
@@ -103,10 +103,10 @@ enum DemoData {
         // entries) and for -demoFinal (rounds 8+ keep scoring).
         if AppGame.config.id == "wizard" && effectiveLastRound == 7 {
             let totals = participants.map { game.runningTotal(for: $0.playerId) }
-            assert(totals[0] == 150, "Justin demo total mismatch: \(totals[0])")
-            assert(totals[1] == 180, "Kelly demo total mismatch: \(totals[1])")
-            assert(totals[2] == 90, "Dave demo total mismatch: \(totals[2])")
-            assert(totals[3] == -10, "Nan demo total mismatch: \(totals[3])")
+            assert(totals[0] == 150, "Oscar demo total mismatch: \(totals[0])")
+            assert(totals[1] == 180, "Emma demo total mismatch: \(totals[1])")
+            assert(totals[2] == 90, "Max demo total mismatch: \(totals[2])")
+            assert(totals[3] == -10, "Lena demo total mismatch: \(totals[3])")
         }
 
         if completeGame {
@@ -195,7 +195,7 @@ enum DemoData {
     /// round number (verified via `assert`, same discipline as
     /// `seedMidGame`). The hitter seat rotates per game so each of the
     /// three games has a different winner, and one round folds in a
-    /// deliberate miss for Kelly so her exact-bid-rate stat isn't a trivial
+    /// deliberate miss for Emma so her exact-bid-rate stat isn't a trivial
     /// 100%. Games are stamped `daysAgo` apart (0 / 1 / 3) so History's
     /// newest-first ordering has something to sort.
     static func seedHistory(in context: ModelContext) {
@@ -213,19 +213,19 @@ enum DemoData {
             dealerRotationEnabled: false
         )
 
-        // Most recent first: Kelly wins today, Dave wins yesterday (with a
-        // folded-in miss for Kelly), Justin wins 3 days ago.
-        seedCompletedHistoryGame(hitterIndex: 1, foldInKellyMiss: false, daysAgo: 0, participants: participants, rulesSnapshot: rulesSnapshot, in: context)
-        seedCompletedHistoryGame(hitterIndex: 2, foldInKellyMiss: true, daysAgo: 1, participants: participants, rulesSnapshot: rulesSnapshot, in: context)
-        seedCompletedHistoryGame(hitterIndex: 0, foldInKellyMiss: false, daysAgo: 3, participants: participants, rulesSnapshot: rulesSnapshot, in: context)
+        // Most recent first: Emma wins today, Max wins yesterday (with a
+        // folded-in miss for Emma), Oscar wins 3 days ago.
+        seedCompletedHistoryGame(hitterIndex: 1, foldInEmmaMiss: false, daysAgo: 0, participants: participants, rulesSnapshot: rulesSnapshot, in: context)
+        seedCompletedHistoryGame(hitterIndex: 2, foldInEmmaMiss: true, daysAgo: 1, participants: participants, rulesSnapshot: rulesSnapshot, in: context)
+        seedCompletedHistoryGame(hitterIndex: 0, foldInEmmaMiss: false, daysAgo: 3, participants: participants, rulesSnapshot: rulesSnapshot, in: context)
     }
 
-    /// Kelly is always seat index 1 (see `demoPlayerNames`).
-    private static let kellySeatIndex = 1
+    /// Emma is always seat index 1 (see `demoPlayerNames`).
+    private static let emmaSeatIndex = 1
 
     private static func seedCompletedHistoryGame(
         hitterIndex: Int,
-        foldInKellyMiss: Bool,
+        foldInEmmaMiss: Bool,
         daysAgo: Int,
         participants: [Participant],
         rulesSnapshot: RulesSnapshot,
@@ -251,11 +251,11 @@ enum DemoData {
             bids[hitterIndex] = cards
             tricks[hitterIndex] = cards
 
-            // Fold a deliberate miss into round 2 for Kelly when she isn't
+            // Fold a deliberate miss into round 2 for Emma when she isn't
             // this game's hitter: she bids 1 but the hitter still takes
             // every trick, so tricks still legally sum to the cards dealt.
-            if foldInKellyMiss, roundNumber == 2, hitterIndex != kellySeatIndex {
-                bids[kellySeatIndex] = 1
+            if foldInEmmaMiss, roundNumber == 2, hitterIndex != emmaSeatIndex {
+                bids[emmaSeatIndex] = 1
             }
 
             let range = WizardEngine.validRange(roundNumber: cards)

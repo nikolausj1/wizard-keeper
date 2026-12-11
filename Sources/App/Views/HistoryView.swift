@@ -22,8 +22,8 @@ struct HistoryView: View {
         List {
             Section {
                 ScreenHeader(
-                    title: "History",
-                    subtitle: "\(completedGames.count) completed game\(completedGames.count == 1 ? "" : "s")"
+                    title: String(localized: "History"),
+                    subtitle: String(localized: "\(completedGames.count) completed games")
                 )
             }
             .listRowInsets(EdgeInsets())
@@ -82,7 +82,7 @@ private struct HistoryRow: View {
     }
 
     private var dateText: String {
-        guard let date = game.completedAt else { return "Unknown date" }
+        guard let date = game.completedAt else { return String(localized: "Unknown date") }
         return date.formatted(.relative(presentation: .named))
     }
 
@@ -108,10 +108,12 @@ private struct HistoryRow: View {
                     Image(systemName: "star.fill")
                         .font(.caption2)
                         .foregroundStyle(Color.brassGold)
+                        .accessibilityHidden(true)
                     Text(winners.map(\.displayNameSnapshot).joined(separator: " & "))
                         .font(.system(size: winnerLineSize, weight: .bold))
-                    Text("\u{00B7}")
+                    Text(verbatim: "\u{00B7}")
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     Text(ScoreFormat.score(winnerScore))
                         .font(.system(size: winnerLineSize, weight: .bold))
                         .monospacedDigit()
@@ -125,6 +127,7 @@ private struct HistoryRow: View {
         .padding(.vertical, 2)
         .frame(minHeight: 44)
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .accessibilityElement(children: .combine)
     }
 }
 

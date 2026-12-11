@@ -74,13 +74,15 @@ struct RoundEntryView: View {
     }
 
     /// A system-back-styled labeled button — chevron + destination name.
-    private func labeledBack(_ label: String, action: @escaping () -> Void) -> some View {
+    private func labeledBack(_ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
                     .fontWeight(.semibold)
+                    .accessibilityHidden(true)
                 Text(label)
             }
+            .toolbarInk(fallback: Color.espressoInk)
         }
     }
 
@@ -115,6 +117,16 @@ struct RoundEntryView: View {
         newRound.game = game
         modelContext.insert(newRound)
         game.rounds.append(newRound)
+        #if DEBUG
+        // `-demoBids` (sample-data screenshots only): the first three players in
+        // bid order bid 2, 3 and 1 through the same `recordBid` path the stepper
+        // uses. The launch accessor is empty in Release, so this is inert there.
+        if WizardKeeperApp.launchArguments.contains("-demoBids") {
+            for (seat, bid) in zip(game.bidOrder(forRound: roundNumber), [2, 3, 1]) {
+                game.recordBid(bid, forSeat: seat, in: newRound)
+            }
+        }
+        #endif
         round = newRound
         modelContext.saveNow()
     }
@@ -165,10 +177,13 @@ struct RoundEntryView: View {
     }
 }
 
-/// C1: place bids. One row per player with a `SegmentedStepper`; a bid
-/// starts nil ("untouched") and renders dimmed until the player taps minus
-/// (commits 0) or plus (commits 1). "Confirm Bids" is disabled until every
-/// bid is non-nil.
+/// C1: place bids. A meter counts the players who have answered (separate
+/// from the tricks bid, which can read zero after several zero bids), then
+/// one row per player: name, a status line ("Bidding now" / "No bid yet" /
+/// running points), and a `SegmentedStepper`. A bid starts nil
+/// ("untouched") and shows as a dimmed 0 in a dashed slot: tapping that 0
+/// records a zero bid, plus records 1 (minus records zero too). "Confirm
+/// Bids" is disabled until every bid is in.
 private struct BiddingView: View {
     @Bindable var game: Game
     @Bindable var round: Round
@@ -176,36 +191,38 @@ private struct BiddingView: View {
     @ObservedObject private var themeManager = ThemeManager.shared
     let onConfirm: (_ useEnteredOrder: Bool) -> Void
 
-    /// Cards dealt THIS round — never `round.roundNumber` directly (the two
-    /// diverge on Oh Hell's down-slope schedule).
+    /// Cards dealt THIS round, never `round.roundNumber` directly (the two
+    /// diverge on a countdown schedule).
     private var cards: Int { game.cards(forRound: round.roundNumber) }
 
     private var range: ClosedRange<Int> { WizardEngine.validRange(roundNumber: cards) }
 
-    /// PRD C1: "Bids so far" is the SUM of entered bids — the informational
-    /// signal for an over/under-booked round (never a warning, by rule).
+    /// PRD C1: the SUM of entered bids, the informational signal for an
+    /// over/under-booked round (never a warning, by rule).
     private var bidTotal: Int { round.entries.compactMap(\.bid).reduce(0, +) }
+
+    /// How many players have answered, zero bids included.
+    private var bidsEntered: Int { round.entries.filter { $0.bid != nil }.count }
 
     @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 17.5
     @ScaledMetric(relativeTo: .subheadline) private var statusSize: CGFloat = 14
     @ScaledMetric(relativeTo: .subheadline) private var footerSize: CGFloat = 14.5
-    @ScaledMetric(relativeTo: .largeTitle) private var footerHeroSize: CGFloat = 20
-    @ScaledMetric(relativeTo: .subheadline) private var dealSubtitleBaseSize: CGFloat = 17
-    @ScaledMetric(relativeTo: .largeTitle) private var dealSubtitleCountSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .body) private var meterTitleSize: CGFloat = 16.5
+    @ScaledMetric(relativeTo: .footnote) private var meterHintSize: CGFloat = 13.5
 
-    /// Whether every seated participant has a bid in — gates "Confirm
+    /// Whether every seated participant has a bid in: gates "Confirm
     /// Bids".
     private var allBidsIn: Bool { round.entries.allSatisfy { $0.bid != nil } }
 
     /// Seat index of the first not-yet-bid participant in BID order (the
-    /// actual turn order the table bids in, via `game.bidOrder(forRound:)`
-    /// — not raw seating), or nil once every bid is in. This is also the
+    /// actual turn order the table bids in, via `game.bidOrder(forRound:)`,
+    /// not raw seating), or nil once every bid is in. This is also the
     /// only row that shows "Bidding now"; every other not-yet-bid row
     /// shows the neutral "No bid yet" instead, so exactly one row ever
     /// claims to be on the clock.
     private var firstWaitingSeatIndex: Int? {
         // Round 1 is where the turn order gets LEARNED (from the entry
-        // sequence), so there's no order to point "Bidding now" at yet —
+        // sequence), so there's no order to point "Bidding now" at yet:
         // a wrong hint is worse than none.
         guard round.roundNumber > 1, dealer != nil else { return nil }
         for seatIndex in game.bidOrder(forRound: round.roundNumber) {
@@ -221,57 +238,54 @@ private struct BiddingView: View {
         game.dealer(forRound: round.roundNumber)
     }
 
-    /// "Deal **N cards** each" with the count as the hero (20pt heavy),
-    /// rendered as a custom line under `ScreenHeader` rather than through
-    /// its plain-string `subtitle` so only the count gets the bigger,
-    /// heavier treatment. Appends " · <dealer name> deals" once a dealer is
-    /// known (inferred or toggle-driven).
-    private var dealSubtitleText: Text {
-        let n = cards
-        var text = Text("Deal ")
-            .font(.system(size: dealSubtitleBaseSize, weight: .semibold))
-            .foregroundStyle(.secondary)
-            + Text("\(n)")
-            .font(.system(size: dealSubtitleCountSize, weight: .heavy))
-            .foregroundStyle(.primary)
-            + Text(" card\(n == 1 ? "" : "s") each")
-            .font(.system(size: dealSubtitleBaseSize, weight: .semibold))
-            .foregroundStyle(.secondary)
-        if let dealer {
-            text = text + Text(" · \(dealer.displayNameSnapshot) deals")
-                .font(.system(size: dealSubtitleBaseSize, weight: .semibold))
-                .foregroundStyle(.secondary)
+    /// One line of guidance under the meter's count.
+    private var meterHint: String {
+        if allBidsIn { return String(localized: "All bids are in.") }
+        if let seat = firstWaitingSeatIndex {
+            return String(localized: "\(game.participants[seat].displayNameSnapshot) bids next.")
         }
-        return text
+        if bidsEntered == 0 { return String(localized: "Start with whoever bids first.") }
+        return String(localized: "Keep going in turn order.")
     }
 
-    /// A bid-tally number rendered as the footer's hero: 20pt heavy
-    /// monospaced primary text, standing out against the 14.5pt secondary
-    /// label around it.
-    private func heroNumber(_ value: Int) -> Text {
-        Text("\(value)")
-            .font(.system(size: footerHeroSize, weight: .heavy))
-            .monospacedDigit()
-            .foregroundStyle(.primary)
+    /// "2 of 4 bids entered" with one pip per player and a hint line.
+    private var bidMeter: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("\(bidsEntered) of \(round.entries.count) bids entered")
+                    .font(.system(size: meterTitleSize, weight: .bold))
+                    .foregroundStyle(Color.espressoInk)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    ForEach(0..<round.entries.count, id: \.self) { index in
+                        Capsule()
+                            .fill(index < bidsEntered ? Color.appTint : Color.espressoInk.opacity(0.25))
+                            .frame(width: 18, height: 5)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            Text(meterHint)
+                .font(.system(size: meterHintSize, weight: .medium))
+                .foregroundStyle(Color.paperSecondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pagePanel()
+        .accessibilityElement(children: .combine)
     }
 
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 10) {
                     ScreenHeader(
-                        eyebrow: "Round \(round.roundNumber) of \(game.totalRounds)",
-                        title: "Place Bids",
+                        eyebrow: Count.roundOf(round.roundNumber, game.totalRounds) + " · " + Count.cardsEach(cards),
+                        title: String(localized: "Place Bids"),
                         subtitle: nil
                     )
-                    dealSubtitleText
-                        .padding(.horizontal, 4)
-                        // Sibling of `ScreenHeader`, so it doesn't get that
-                        // view's own bottom padding — without this the line
-                        // sits flush against the zero-inset row's bottom
-                        // edge and its leading "D" (rounded overshoot) gets
-                        // clipped. See `ScreenHeader`'s matching comment.
-                        .padding(.bottom, 4)
+                    bidMeter
                 }
             }
             .listRowInsets(EdgeInsets())
@@ -292,6 +306,7 @@ private struct BiddingView: View {
                                     HStack(spacing: 6) {
                                         Text(participant.displayNameSnapshot)
                                             .font(.system(size: nameSize, weight: .bold))
+                                            .lineLimit(1)
                                         if dealer?.playerId == participant.playerId {
                                             DealerTag()
                                         }
@@ -307,14 +322,14 @@ private struct BiddingView: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                     } else {
-                                        Text("\(game.runningTotal(for: participant.playerId)) pts")
+                                        Text(Count.pts(game.runningTotal(for: participant.playerId)))
                                             .font(.system(size: statusSize, weight: .medium))
                                             .foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
                                 SegmentedStepper(
-                                    displayValue: entry.bid ?? 0,
+                                    displayValue: entry.bid ?? range.lowerBound,
                                     dimmed: untouched,
                                     minusEnabled: untouched || entry.bid! > range.lowerBound,
                                     plusEnabled: untouched || entry.bid! < range.upperBound,
@@ -331,7 +346,9 @@ private struct BiddingView: View {
                                         } else {
                                             setBid(min(entry.bid! + 1, range.upperBound), forSeat: seatIndex)
                                         }
-                                    }
+                                    },
+                                    onConfirmDimmed: { setBid(range.lowerBound, forSeat: seatIndex) },
+                                    subject: String(localized: "\(participant.displayNameSnapshot)'s bid")
                                 )
                             }
                             .padding(.vertical, 8)
@@ -341,8 +358,9 @@ private struct BiddingView: View {
                     }
                 }
             } header: {
-                Text("Players")
+                Text("Tap the 0 for a zero bid, or + for more.")
                     .foregroundStyle(Color.paperSecondary)
+                    .textCase(nil)
             }
         }
         .listStyle(.insetGrouped)
@@ -352,9 +370,17 @@ private struct BiddingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                footerText
-                    .font(.system(size: footerSize, weight: .semibold))
-                    .foregroundStyle(Color.paperSecondary)
+                HStack {
+                    Text(Count.tricksBid(bidTotal))
+                        .fontWeight(.bold)
+                        .foregroundStyle(Color.espressoInk)
+                    Spacer(minLength: 8)
+                    Text(Count.tricksAvailable(cards))
+                        .foregroundStyle(Color.paperSecondary)
+                }
+                .font(.system(size: footerSize, weight: .semibold))
+                .monospacedDigit()
+                .padding(.horizontal, 2)
                 switch game.bidOrderCorrection(for: round) {
                 case .suggest(let seats):
                     Text(enteredOrderNames(seats))
@@ -370,27 +396,13 @@ private struct BiddingView: View {
                 case .none:
                     EmptyView()
                 }
-                PrimaryActionButton(title: "Confirm Bids", isDisabled: !allBidsIn) { onConfirm(false) }
+                PrimaryActionButton(title: String(localized: "Confirm Bids"), isDisabled: !allBidsIn) { onConfirm(false) }
             }
             .padding(.horizontal)
             .padding(.top, 8)
             .padding(.bottom, 10)
-            .background(Color.paperBase.opacity(0.96))
+            .background(Color.paperBase)
         }
-    }
-
-    /// "Bids: **S** of **N** tricks" from the very first render (S starts
-    /// at 0) — both the running sum and the round's trick count are hero
-    /// numbers via `heroNumber`, with only the connective words at the
-    /// ambient secondary size. No "so far"/"waiting on <name>" suffix: the
-    /// turn-aware per-row status (`firstWaitingSeatIndex`, above) already
-    /// carries that information.
-    private var footerText: Text {
-        Text("Bids: ")
-            + heroNumber(bidTotal)
-            + Text(" of ")
-            + heroNumber(cards)
-            + Text(" tricks")
     }
 
     private func enteredOrderNames(_ seats: [Int]) -> String {
@@ -411,6 +423,7 @@ private struct ResultsView: View {
     @Bindable var game: Game
     @Bindable var round: Round
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var themeManager = ThemeManager.shared
     let onConfirm: () -> Void
 
@@ -438,13 +451,13 @@ private struct ResultsView: View {
     private var confirmState: (label: String, disabled: Bool) {
         let missing = round.entries.filter { $0.tricksTaken == nil }.count
         if missing > 0 {
-            return ("Waiting on \(missing) player\(missing == 1 ? "" : "s")", true)
+            return (String(localized: "Waiting on \(missing) players"), true)
         }
-        guard game.rulesSnapshot.trickTotalCheckEnabled else { return ("Confirm Round", false) }
+        guard game.rulesSnapshot.trickTotalCheckEnabled else { return (String(localized: "Confirm Round"), false) }
         let diff = trickTotal - cards
-        if diff < 0 { return ("Enter \(-diff) More Trick\(-diff == 1 ? "" : "s")", true) }
-        if diff > 0 { return ("\(diff) Too Many", true) }
-        return ("Confirm Round", false)
+        if diff < 0 { return (String(localized: "Enter \(-diff) More Tricks"), true) }
+        if diff > 0 { return (String(localized: "\(diff) Too Many"), true) }
+        return (String(localized: "Confirm Round"), false)
     }
 
     @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 17.5
@@ -461,7 +474,7 @@ private struct ResultsView: View {
     // at 64pt even at 4 players; measured empirically against the iPhone
     // 16 Pro Max sim until every row stopped wrapping. Still comfortably
     // fits "+220"/"−220", the widest deltas the engine produces.
-    @ScaledMetric(relativeTo: .body) private var outcomeSlotWidth: CGFloat = 54
+    @ScaledMetric(relativeTo: .body) private var outcomeSlotWidth: CGFloat = 44
     @ScaledMetric(relativeTo: .subheadline) private var tricksSubtitleBaseSize: CGFloat = 17
     @ScaledMetric(relativeTo: .largeTitle) private var tricksSubtitleCountSize: CGFloat = 20
 
@@ -478,12 +491,27 @@ private struct ResultsView: View {
     /// header was never touched, so the two screens had drifted apart.
     private var tricksSubtitleText: Text {
         let n = cards
-        var text = Text("Tricks must total ")
-            .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
-            .foregroundStyle(.secondary)
-            + Text("\(n)")
-            .font(.system(size: tricksSubtitleCountSize, weight: .heavy))
-            .foregroundStyle(.primary)
+        // One localized sentence ("Tricks must total 8" / "Stiche müssen 8
+        // ergeben"); the number is found inside it and set large, so the
+        // translation can put it anywhere in the sentence.
+        let sentence = String(localized: "Tricks must total \(n)")
+        let digits = "\(n)"
+        var text: Text
+        if let range = sentence.range(of: digits) {
+            text = Text(String(sentence[..<range.lowerBound]))
+                .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
+                .foregroundStyle(.secondary)
+                + Text(digits)
+                .font(.system(size: tricksSubtitleCountSize, weight: .heavy))
+                .foregroundStyle(.primary)
+                + Text(String(sentence[range.upperBound...]))
+                .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
+                .foregroundStyle(.secondary)
+        } else {
+            text = Text(sentence)
+                .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
         if let dealer {
             text = text + Text(" · \(dealer.displayNameSnapshot) deals")
                 .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
@@ -523,8 +551,8 @@ private struct ResultsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 3) {
                     ScreenHeader(
-                        eyebrow: "Round \(round.roundNumber) of \(game.totalRounds)",
-                        title: "Enter Tricks",
+                        eyebrow: Count.roundOf(round.roundNumber, game.totalRounds),
+                        title: String(localized: "Enter Tricks"),
                         subtitle: nil
                     )
                     tricksSubtitleText
@@ -557,64 +585,94 @@ private struct ResultsView: View {
                             // `outcomeSlot`) is what makes room for that
                             // without wrapping to a second line on a full
                             // 6-player table.
-                            HStack(spacing: 6) {
-                                // LEFT: name + running total before this
-                                // round. The dealer tag sits ABOVE the name
-                                // (not inline beside it) so it adds height,
-                                // not width — inline, it widened this
-                                // column just for the dealer's row, which
-                                // shoved the "Needs" chip and stepper
-                                // column out of alignment with every other
-                                // row.
-                                VStack(alignment: .leading, spacing: 2) {
-                                    if dealer?.playerId == participant.playerId {
-                                        DealerTag()
-                                    }
-                                    Text(participant.displayNameSnapshot)
-                                        .font(.system(size: nameSize, weight: .bold))
-                                        .lineLimit(1)
-                                    Text("\(game.runningTotal(for: participant.playerId)) pts")
-                                        .font(.system(size: subInfoSize, weight: .medium))
-                                        .foregroundStyle(.secondary)
+                            // LEFT: name + running total before this
+                            // round. The dealer tag sits ABOVE the name
+                            // (not inline beside it) so it adds height,
+                            // not width — inline, it widened this
+                            // column just for the dealer's row, which
+                            // shoved the "Needs" chip and stepper
+                            // column out of alignment with every other
+                            // row.
+                            let nameBlock = VStack(alignment: .leading, spacing: 2) {
+                                if dealer?.playerId == participant.playerId {
+                                    DealerTag()
                                 }
-
-                                Spacer(minLength: 4)
-
-                                // The bid target is the visual anchor for
-                                // this "live dashboard" screen — a
-                                // prominent chip, not a small caption.
-                                Text("Needs \(entry.bid ?? 0)")
-                                    .font(.system(size: needsChipSize, weight: .bold))
-                                    .foregroundStyle(Color.feltGreen)
+                                Text(participant.displayNameSnapshot)
+                                    .font(.system(size: nameSize, weight: .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                Text(Count.pts(game.runningTotal(for: participant.playerId)))
+                                    .font(.system(size: subInfoSize, weight: .medium))
+                                    .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                     .fixedSize()
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 5)
-                                    .background(Color.feltGreen.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .layoutPriority(1)
 
-                                outcomeSlot(entry: entry)
+                            // The bid target is the visual anchor for
+                            // this "live dashboard" screen — a
+                            // prominent chip, not a small caption.
+                            let needsChip = Text("Needs \(entry.bid ?? 0)")
+                                .font(.system(size: needsChipSize, weight: .bold))
+                                .foregroundStyle(Color.feltGreen)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 5)
+                                .background(Color.feltGreen.opacity(0.12))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                                SegmentedStepper(
-                                    displayValue: entry.tricksTaken ?? 0,
-                                    dimmed: untouched,
-                                    minusEnabled: untouched || entry.tricksTaken! > range.lowerBound,
-                                    plusEnabled: untouched || entry.tricksTaken! < range.upperBound,
-                                    onMinus: {
-                                        if untouched {
-                                            setTricks(range.lowerBound, at: index)
-                                        } else {
-                                            setTricks(max(entry.tricksTaken! - 1, range.lowerBound), at: index)
-                                        }
-                                    },
-                                    onPlus: {
-                                        if untouched {
-                                            setTricks(min(1, range.upperBound), at: index)
-                                        } else {
-                                            setTricks(min(entry.tricksTaken! + 1, range.upperBound), at: index)
-                                        }
+                            let stepper = SegmentedStepper(
+                                displayValue: entry.tricksTaken ?? 0,
+                                dimmed: untouched,
+                                minusEnabled: untouched || entry.tricksTaken! > range.lowerBound,
+                                plusEnabled: untouched || entry.tricksTaken! < range.upperBound,
+                                onMinus: {
+                                    if untouched {
+                                        setTricks(range.lowerBound, at: index)
+                                    } else {
+                                        setTricks(max(entry.tricksTaken! - 1, range.lowerBound), at: index)
                                     }
-                                )
+                                },
+                                onPlus: {
+                                    if untouched {
+                                        setTricks(min(1, range.upperBound), at: index)
+                                    } else {
+                                        setTricks(min(entry.tricksTaken! + 1, range.upperBound), at: index)
+                                    }
+                                },
+                                onConfirmDimmed: { setTricks(range.lowerBound, at: index) },
+                                subject: String(localized: "\(participant.displayNameSnapshot)'s tricks")
+                            )
+
+                            Group {
+                            if dynamicTypeSize >= .xxLarge {
+                                // From xxLarge up the single
+                                // line is wider than the card (names and the
+                                // stepper were clipped), so it splits in two:
+                                // name and target on top, result and stepper
+                                // below.
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        nameBlock
+                                        Spacer(minLength: 4)
+                                        needsChip
+                                    }
+                                    HStack(spacing: 6) {
+                                        Spacer(minLength: 4)
+                                        outcomeSlot(entry: entry)
+                                        stepper
+                                    }
+                                }
+                            } else {
+                                HStack(spacing: 6) {
+                                    nameBlock
+                                    Spacer(minLength: 4)
+                                    needsChip
+                                    outcomeSlot(entry: entry)
+                                    stepper
+                                }
+                            }
                             }
                             .padding(.vertical, 8)
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -642,7 +700,7 @@ private struct ResultsView: View {
             .padding(.horizontal)
             .padding(.top, 8)
             .padding(.bottom, 10)
-            .background(Color.paperBase.opacity(0.96))
+            .background(Color.paperBase)
         }
     }
 
@@ -687,13 +745,13 @@ private struct EditRoundView: View {
     private var saveState: (label: String, disabled: Bool) {
         let missing = round.entries.filter { $0.tricksTaken == nil }.count
         if missing > 0 {
-            return ("Waiting on \(missing) player\(missing == 1 ? "" : "s")", true)
+            return (String(localized: "Waiting on \(missing) players"), true)
         }
-        guard game.rulesSnapshot.trickTotalCheckEnabled else { return ("Save Changes", false) }
+        guard game.rulesSnapshot.trickTotalCheckEnabled else { return (String(localized: "Save Changes"), false) }
         let diff = trickTotal - cards
-        if diff < 0 { return ("Enter \(-diff) More Trick\(-diff == 1 ? "" : "s")", true) }
-        if diff > 0 { return ("\(diff) Too Many", true) }
-        return ("Save Changes", false)
+        if diff < 0 { return (String(localized: "Enter \(-diff) More Tricks"), true) }
+        if diff > 0 { return (String(localized: "\(diff) Too Many"), true) }
+        return (String(localized: "Save Changes"), false)
     }
 
     @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 17.5
@@ -705,9 +763,9 @@ private struct EditRoundView: View {
         List {
             Section {
                 ScreenHeader(
-                    eyebrow: "Round \(round.roundNumber) of \(game.totalRounds)",
-                    title: "Edit Round",
-                    subtitle: "Bids and tricks · deal \(cards) card\(cards == 1 ? "" : "s")"
+                    eyebrow: Count.roundOf(round.roundNumber, game.totalRounds),
+                    title: String(localized: "Edit Round"),
+                    subtitle: String(localized: "Bids and tricks · deal \(cards) cards")
                 )
             }
             .listRowInsets(EdgeInsets())
@@ -745,7 +803,7 @@ private struct EditRoundView: View {
             .padding(.horizontal)
             .padding(.top, 8)
             .padding(.bottom, 10)
-            .background(Color.paperBase.opacity(0.96))
+            .background(Color.paperBase)
         }
     }
 
@@ -777,11 +835,12 @@ private struct EditRoundView: View {
                 }
                 Spacer()
                 if untouched {
-                    Text("—")
+                    Text(verbatim: "\u{2014}")
                         .font(.system(size: tagSize, weight: .bold))
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 } else {
-                    Text("\(hit ? "Hit" : "Miss") · \(ScoreFormat.delta(score))")
+                    Text("\(hit ? String(localized: "Hit") : String(localized: "Miss")) · \(ScoreFormat.delta(score))")
                         .font(.system(size: tagSize, weight: .bold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -802,7 +861,9 @@ private struct EditRoundView: View {
                         minusEnabled: untouched || bid > range.lowerBound,
                         plusEnabled: untouched || bid < range.upperBound,
                         onMinus: { setBid(untouched ? range.lowerBound : max(bid - 1, range.lowerBound), at: index) },
-                        onPlus: { setBid(untouched ? min(1, range.upperBound) : min(bid + 1, range.upperBound), at: index) }
+                        onPlus: { setBid(untouched ? min(1, range.upperBound) : min(bid + 1, range.upperBound), at: index) },
+                        onConfirmDimmed: { setBid(range.lowerBound, at: index) },
+                        subject: String(localized: "\(participant.displayNameSnapshot)'s bid")
                     )
                 }
                 Spacer()
@@ -816,7 +877,9 @@ private struct EditRoundView: View {
                         minusEnabled: untouched || tricks > range.lowerBound,
                         plusEnabled: untouched || tricks < range.upperBound,
                         onMinus: { setTricks(untouched ? range.lowerBound : max(tricks - 1, range.lowerBound), at: index) },
-                        onPlus: { setTricks(untouched ? min(1, range.upperBound) : min(tricks + 1, range.upperBound), at: index) }
+                        onPlus: { setTricks(untouched ? min(1, range.upperBound) : min(tricks + 1, range.upperBound), at: index) },
+                        onConfirmDimmed: { setTricks(range.lowerBound, at: index) },
+                        subject: String(localized: "\(participant.displayNameSnapshot)'s tricks")
                     )
                 }
             }

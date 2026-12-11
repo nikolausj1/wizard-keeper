@@ -2,9 +2,12 @@ import SwiftUI
 import SwiftData
 import UIKit
 
-/// Screen E: final standings once `game.status == .completed`. Winner(s)
-/// get a gold star and a brief spring scale-in. "Rematch" seats the same
-/// participants in a fresh game; "Done" pops back to Home.
+/// Screen E: final standings once `game.status == .completed`. A hero card
+/// pairs the winner's name (star, exclamation mark and a spring scale-in:
+/// the celebration stays) with the winning score and the margin over the
+/// runner-up. The "Hear the Call" hero button sits right under it, then
+/// the standings and the Game Story. "Rematch" seats the same participants in a
+/// fresh game; "Done" pops back to Home.
 struct FinalResultsView: View {
     @Bindable var game: Game
     @Environment(\.modelContext) private var modelContext
@@ -18,11 +21,17 @@ struct FinalResultsView: View {
     @State private var hapticsEnabled = true
     @State private var recapImage: UIImage?
 
+    /// Drives the "Hear the Call" hero's Play/Stop state.
+    @ObservedObject private var announcer = AnnouncerPlayer.shared
+
     // Dynamic Type: sizes below are `@ScaledMetric`-driven rather than
     // fixed literals so this screen scales with the system text size.
-    @ScaledMetric(relativeTo: .largeTitle) private var winnerStarSize: CGFloat = 44
-    @ScaledMetric(relativeTo: .body) private var resultNameSize: CGFloat = 18
-    @ScaledMetric(relativeTo: .largeTitle) private var resultTotalSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .title) private var winnerStarSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .title) private var winnerTitleSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .largeTitle) private var winnerScoreSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var resultNameSize: CGFloat = 17.5
+    @ScaledMetric(relativeTo: .title2) private var resultTotalSize: CGFloat = 23
+    @ScaledMetric(relativeTo: .subheadline) private var rankSize: CGFloat = 14
 
     /// The most recently completed round, if any — Undo reopens exactly
     /// this one, per `Game.reopenLastCompletedRound`. Once tapped, the
@@ -63,8 +72,32 @@ struct FinalResultsView: View {
         .map(\.standing)
     }
 
-    private var winnerNames: String {
-        standings.filter(\.isWinner).map(\.name).joined(separator: " & ")
+    private var winners: [Standing] { standings.filter(\.isWinner) }
+
+    /// The best-placed player who did not win: who the margin is measured
+    /// against. `nil` when everyone tied.
+    private var runnerUp: Standing? { standings.first { !$0.isWinner } }
+
+    private var winnerTitle: String {
+        let names = winners.map(\.name)
+        switch names.count {
+        case 0: return String(localized: "Game Complete")
+        case 1: return String(localized: "\(names[0]) wins!")
+        default: return String(localized: "\(names.joined(separator: " & ")) win!")
+        }
+    }
+
+    /// "50 points ahead of Justin", or the shared-win wording for a tie.
+    private var marginText: String? {
+        guard let top = winners.first else { return nil }
+        guard let runnerUp else {
+            return winners.count > 1 ? String(localized: "A dead heat: everybody finished level") : nil
+        }
+        let gap = top.total - runnerUp.total
+        if winners.count > 1 {
+            return String(localized: "Joint winners, \(gap) points ahead of \(runnerUp.name)")
+        }
+        return String(localized: "\(gap) points ahead of \(runnerUp.name)")
     }
 
     /// The first winner in standings order — `announceWinner` only ever
@@ -93,56 +126,67 @@ struct FinalResultsView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 18) {
-                    // Inline ScreenHeader instead of the nav large title —
+                VStack(alignment: .leading, spacing: 18) {
+                    // Inline ScreenHeader instead of the nav large title:
                     // nav titles draw in UIKit's label color and go
                     // illegible on the dark-page themes.
-                    ScreenHeader(eyebrow: nil, title: "Final Results")
-                        .padding(.horizontal)
-                    header
-                    hearTheCallButton
-                    // "Share the Call": exports the wrap-up broadcast as a
-                    // vertical MP4 once it's been played. Self-gating (see
-                    // `ShareCallButton`) — invisible until there's a
-                    // shareable broadcast and nothing is playing.
-                    ShareCallButton()
+                    ScreenHeader(eyebrow: nil, title: String(localized: "Final Results"))
                     VStack(spacing: 10) {
-                        ForEach(standings) { standing in
-                            resultRow(standing)
+                        heroCard
+                        // Directly under the winner so the signature
+                        // feature is on screen without scrolling, at any
+                        // table size.
+                        hearTheCallButton
+                        // "Share the Call": exports the wrap-up broadcast
+                        // as a vertical MP4 once it's been played.
+                        // Self-gating (see `ShareCallButton`): invisible
+                        // until there's a shareable broadcast and nothing
+                        // is playing.
+                        ShareCallButton()
+                            .frame(maxWidth: .infinity)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionHeader(String(localized: "Final Standings"), trailing: String(localized: "Points"))
+                        standingsCard
+                    }
+
+                    if !gameStory.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            sectionHeader(String(localized: "Game Story"), trailing: nil)
+                            gameStoryCard
                         }
                     }
-                    .padding(.horizontal)
-                    if !gameStory.isEmpty {
-                        gameStorySection
-                            .padding(.horizontal)
-                    }
                 }
+                .padding(.horizontal)
                 .padding(.top, 24)
-                .padding(.bottom, 12)
+                .padding(.bottom, 16)
             }
             .paperBackground()
 
-            VStack(spacing: 12) {
-                Button(action: rematch) {
-                    Text("Rematch")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.appTint)
-                .controlSize(.large)
+            HStack(spacing: 10) {
+                PrimaryActionButton(title: String(localized: "Rematch"), action: rematch)
+                    .accessibilityIdentifier("rematch")
 
                 Button {
                     dismiss()
                 } label: {
                     Text("Done")
-                        .frame(maxWidth: .infinity)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Color.espressoInk)
+                        .frame(width: 116, height: 50)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Color.espressoInk.opacity(0.4), lineWidth: 1.5)
+                        )
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.plain)
             }
-            .padding()
-            .background(Color.paperBase.opacity(0.96))
+            .padding(.horizontal)
+            .padding(.top, 10)
+            .padding(.bottom, 10)
+            .background(Color.paperBase)
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -152,10 +196,12 @@ struct FinalResultsView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     ShareLink(
                         item: Image(uiImage: recapImage),
-                        preview: SharePreview("Game Recap", image: Image(uiImage: recapImage))
+                        preview: SharePreview(String(localized: "Game Recap"), image: Image(uiImage: recapImage))
                     ) {
                         Image(systemName: "square.and.arrow.up")
+                            .toolbarInk()
                     }
+                    .accessibilityLabel("Share recap")
                 }
             }
             if lastCompletedRoundNumber != nil {
@@ -164,7 +210,9 @@ struct FinalResultsView: View {
                         showUndoConfirm = true
                     } label: {
                         Image(systemName: "arrow.uturn.backward")
+                            .toolbarInk()
                     }
+                    .accessibilityLabel("Reopen last round")
                 }
             }
         }
@@ -198,117 +246,191 @@ struct FinalResultsView: View {
         }
     }
 
-    private var header: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "star.fill")
-                .font(.system(size: winnerStarSize))
-                .foregroundStyle(Color.brassGold)
-                .scaleEffect(didAppear ? 1 : 0.4)
-                .opacity(didAppear ? 1 : 0)
-            Text(winnerNames.isEmpty ? "Game Complete" : "\(winnerNames) \(winnerNames.contains(" & ") ? "Win" : "Wins")!")
-                .font(.title.weight(.bold))
-                .multilineTextAlignment(.center)
-                // Sits on the page background — theme ink, not `.primary`,
-                // so it stays readable on the dark-page themes.
-                .foregroundStyle(Color.espressoInk)
-        }
-        .padding(.horizontal)
-    }
+    /// The winner beside the winning score, with the margin underneath.
+    /// Keeps the celebration: brass star with a spring scale-in and an
+    /// exclamation mark on the title.
+    private var heroCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: "star.fill")
+                    .font(.system(size: winnerStarSize))
+                    .foregroundStyle(Color.brassGold)
+                    .scaleEffect(didAppear ? 1 : 0.3)
+                    .rotationEffect(.degrees(didAppear ? 0 : -40))
+                    .opacity(didAppear ? 1 : 0)
+                    .accessibilityHidden(true)
 
-    /// "Hear the Call": plays the game wrap-up broadcast (winner callout,
-    /// up to 2 of `gameStory`'s narrative beats, and — on Spicy+ styles — a
-    /// last-place roast) via `AnnouncerPlayer.announceGameWrap`. Hidden
-    /// entirely when there's no winner to announce (shouldn't happen once
-    /// the game is complete, but guards the empty-standings edge case).
-    @ViewBuilder
-    private var hearTheCallButton: some View {
-        if let firstWinnerName {
-            Button {
-                let settings = try? AppSettings.fetchOrCreate(in: modelContext)
-                AnnouncerPlayer.shared.announceGameWrap(
-                    winnerName: firstWinnerName,
-                    lastPlaceName: lastPlaceName,
-                    insights: gameStory,
-                    voice: settings?.announcerVoiceSelection ?? .charlie,
-                    style: settings?.announcerStyleSelection ?? .classic
-                )
-            } label: {
-                Label("Hear the Call", systemImage: "speaker.wave.2.fill")
-                    .font(.subheadline.weight(.semibold))
+                Text(winnerTitle)
+                    .font(.system(size: winnerTitleSize, weight: .heavy))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+
+                Spacer(minLength: 8)
+
+                if let top = winners.first {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(ScoreFormat.score(top.total))
+                            .font(.system(size: winnerScoreSize, weight: .heavy))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text("pts")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .layoutPriority(1)
+                }
             }
-            .buttonStyle(.bordered)
-            .tint(.appTint)
+
+            if let marginText {
+                Rectangle()
+                    .fill(Color(.separator))
+                    .frame(height: 1)
+                    .padding(.top, 12)
+                Text(marginText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 10)
+            }
         }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.cardSurface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.brassGold.opacity(0.6), lineWidth: 1.5)
+        )
+        .warmCardShadow()
+        .accessibilityElement(children: .combine)
     }
 
-    /// "Game Story": up to 3 rows of full-game narrative below the
-    /// standings, same warm-card style as `resultRow` so both read as one
-    /// section family.
-    private var gameStorySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Game Story")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.paperSecondary)
-                .padding(.horizontal, 4)
-            VStack(spacing: 10) {
-                ForEach(Array(gameStory.enumerated()), id: \.offset) { _, insight in
-                    storyRow(insight)
+    private func sectionHeader(_ title: String, trailing: String?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Color.espressoInk)
+            Spacer()
+            if let trailing {
+                Text(trailing)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.paperSecondary)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var standingsCard: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(standings.enumerated()), id: \.element.id) { index, standing in
+                resultRow(standing)
+                if index < standings.count - 1 {
+                    Rectangle()
+                        .fill(Color(.separator).opacity(0.6))
+                        .frame(height: 0.5)
+                        .padding(.leading, 16)
                 }
             }
         }
-    }
-
-    private func storyRow(_ insight: GameInsights.Insight) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: insight.icon)
-                .foregroundStyle(Color.feltGreen)
-                .frame(width: 20)
-            Text(insight.text)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.primary)
-            Spacer(minLength: 0)
-        }
-        .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color.cardSurface)
         )
         .warmCardShadow()
     }
 
     private func resultRow(_ standing: Standing) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(standing.isWinner ? Color.brassGold.opacity(0.22) : Color.warmDisabled.opacity(0.55))
-                Text("\(standing.rank)")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(standing.isWinner ? Color.brassGold : .secondary)
+        HStack(spacing: 11) {
+            Text("\(standing.rank)")
+                .font(.system(size: rankSize, weight: .bold, design: .monospaced))
+                .foregroundStyle(standing.isWinner ? Color.brassGold : .secondary)
+                .frame(minWidth: 18, alignment: .leading)
+            Circle()
+                .fill(PlayerPalette.color(standing.colorId))
+                .frame(width: 9, height: 9)
+            Text(standing.name)
+                .font(.system(size: resultNameSize, weight: .semibold))
+                .lineLimit(1)
+            if standing.isWinner {
+                Image(systemName: "star.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Color.brassGold)
+                    .accessibilityHidden(true)
             }
-            .frame(width: 34, height: 34)
-
-            HStack(spacing: 4) {
-                Text(standing.name)
-                    .font(.system(size: resultNameSize, weight: .semibold))
-                if standing.isWinner {
-                    Image(systemName: "star.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Color.brassGold)
-                }
-            }
-
-            Spacer()
-
+            Spacer(minLength: 8)
             Text(ScoreFormat.score(standing.total))
                 .font(.system(size: resultTotalSize, weight: .heavy))
                 .monospacedDigit()
+                .foregroundStyle(standing.isWinner ? Color.brassGold : .primary)
         }
-        .padding(10)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([String(localized: "Place \(standing.rank)"), standing.name, Count.points(standing.total)].joined(separator: ", ")
+            + (standing.isWinner ? ". " + String(localized: "Won the game") : ""))
+    }
+
+    /// "Game Story": up to 3 lines of full-game narrative in one card.
+    private var gameStoryCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(gameStory.enumerated()), id: \.offset) { index, insight in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: insight.icon)
+                        .foregroundStyle(Color.feltGreen)
+                        .frame(width: 20)
+                        .accessibilityHidden(true)
+                    Text(insight.text)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                if index < gameStory.count - 1 {
+                    Rectangle()
+                        .fill(Color(.separator).opacity(0.6))
+                        .frame(height: 0.5)
+                        .padding(.leading, 44)
+                }
+            }
+        }
         .background(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color.cardSurface)
         )
         .warmCardShadow()
+    }
+
+    /// "Hear the Call": plays (or stops) the game wrap-up broadcast (winner
+    /// callout, up to 2 of `gameStory`'s narrative beats, and, on the
+    /// roasting styles, a last-place send-off) via
+    /// `AnnouncerPlayer.announceGameWrap`. Same brass hero treatment as the
+    /// Scoreboard's commentary button: it is the same signature feature.
+    /// Hidden entirely when there's no winner to announce.
+    @ViewBuilder
+    private var hearTheCallButton: some View {
+        if let firstWinnerName {
+            AnnounceHeroButton(
+                isPlaying: announcer.isPlaying,
+                idleTitleOverride: String(localized: "Hear the Call")
+            ) {
+                if announcer.isPlaying {
+                    announcer.stop()
+                    return
+                }
+                let settings = try? AppSettings.fetchOrCreate(in: modelContext)
+                announcer.announceGameWrap(
+                    winnerName: firstWinnerName,
+                    lastPlaceName: lastPlaceName,
+                    insights: gameStory,
+                    voice: settings?.announcerVoiceSelection ?? .charlie,
+                    style: settings?.announcerStyleSelection ?? .classic
+                )
+            }
+            .accessibilityIdentifier("hearTheCall")
+        }
     }
 
     private func rematch() {

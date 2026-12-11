@@ -30,7 +30,6 @@ struct ScorepadGridView: View {
     // Font sizes scale with Dynamic Type; the fixed geometry above (column
     // width, panel width, outer padding) stays put per the iPad layout
     // spec — only text (and the rank-circle diameter it sits beside) grows.
-    @ScaledMetric(relativeTo: .subheadline) private var dealTextSize: CGFloat = 15
     @ScaledMetric(relativeTo: .body) private var rankCircleSize: CGFloat = 34
     @ScaledMetric(relativeTo: .body) private var rankNumberSize: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var standingNameSize: CGFloat = 20
@@ -48,8 +47,6 @@ struct ScorepadGridView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var totalScoreSize: CGFloat = 30
     @ScaledMetric(relativeTo: .caption) private var totalStarSize: CGFloat = 15
     @ScaledMetric(relativeTo: .caption) private var trendsHeaderSize: CGFloat = 12
-    @ScaledMetric(relativeTo: .body) private var trendIconWidth: CGFloat = 20
-    @ScaledMetric(relativeTo: .body) private var trendTextSize: CGFloat = 15
 
     private enum RowKind {
         /// `deltas[i]` is `nil` when `Round.score(for:)` can't find an entry
@@ -88,10 +85,10 @@ struct ScorepadGridView: View {
         StandingsCalculator.standings(for: game)
     }
 
-    /// The current table-leading total, used to compute each non-leading
-    /// player's "X behind" subtitle in the standings panel.
-    private var leaderTotal: Int {
-        standings.map(\.total).max() ?? 0
+    /// The line under each player's name, same derivation as the iPhone
+    /// standings (see `GameTrends.standingSubtexts`).
+    private var standingSubtexts: [UUID: String] {
+        GameTrends.standingSubtexts(for: game, standings: standings, in: modelContext)
     }
 
     /// What the Trends block shows — same derivation `GameView`'s iPhone
@@ -134,10 +131,6 @@ struct ScorepadGridView: View {
     /// this one, per `Game.reopenLastCompletedRound`.
     private var lastCompletedRoundNumber: Int? {
         game.orderedRounds.last { $0.phase == .complete }?.roundNumber
-    }
-
-    private var dealerName: String? {
-        game.dealer(forRound: game.currentRoundNumber)?.displayNameSnapshot
     }
 
     /// One `RoundRow` per round number 1...totalRounds, built by walking
@@ -196,7 +189,9 @@ struct ScorepadGridView: View {
                         showUndoConfirm = true
                     } label: {
                         Image(systemName: "arrow.uturn.backward")
+                            .toolbarInk()
                     }
+                    .accessibilityLabel("Reopen last round")
                 }
             }
         }
@@ -224,22 +219,7 @@ struct ScorepadGridView: View {
     private var subtitleText: String {
         let n = game.currentRoundNumber
         let cards = game.cards(forRound: n)
-        return "Round \(n) of \(game.totalRounds) · deal \(cards) card\(cards == 1 ? "" : "s") each"
-    }
-
-    /// "Deal **N cards** to each player" — bold only on the card-count
-    /// segment, matching the mockup's `<b>` wrapping (see `GameView`'s
-    /// identical helper for the iPhone footer). When dealer rotation is
-    /// on, appends " · <Name> deals".
-    private var dealHelperText: Text {
-        let n = game.cards(forRound: game.currentRoundNumber)
-        var text = Text("Deal ")
-            + Text("\(n) card\(n == 1 ? "" : "s")").fontWeight(.bold)
-            + Text(" to each player")
-        if let dealerName {
-            text = text + Text(" · \(dealerName) deals")
-        }
-        return text
+        return Count.roundOf(n, game.totalRounds) + " \u{00B7} " + String(localized: "deal \(cards) cards each")
     }
 
     // MARK: - Left pane: standings panel
@@ -249,23 +229,37 @@ struct ScorepadGridView: View {
     /// circles, 20pt names, 36pt totals. Scrolls if six players ever
     /// overflow the panel; the CTA stays pinned below regardless.
     private var standingsPanel: some View {
-        VStack(spacing: 0) {
+        let subtexts = standingSubtexts
+        return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenHeader(
                         eyebrow: nil,
-                        title: "Scoreboard",
-                        subtitle: scoreboardRoundSummary(completed: completedRoundCount, total: game.totalRounds),
+                        title: String(localized: "Scoreboard"),
                         titleSize: 34
                     )
                     .padding(.horizontal, outerHPadding)
 
-                    GameFormatButton(game: game)
+                    NextHandCard(game: game)
                         .padding(.horizontal, outerHPadding)
+                        .padding(.top, 4)
+
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Standings")
+                            .font(.system(size: trendsHeaderSize, weight: .bold))
+                            .textCase(.uppercase)
+                            .foregroundStyle(Color.paperSecondary)
+                        Spacer()
+                        if completedRoundCount > 0 {
+                            StandingsColumnsCaption()
+                        }
+                    }
+                    .padding(.horizontal, outerHPadding + 4)
+                    .padding(.top, 16)
 
                     VStack(spacing: 0) {
                         ForEach(Array(standings.enumerated()), id: \.element.id) { index, standing in
-                            standingRow(standing)
+                            standingRow(standing, subtext: subtexts[standing.id])
                             if index < standings.count - 1 {
                                 Rectangle()
                                     .fill(Color(.separator).opacity(0.5))
@@ -282,19 +276,20 @@ struct ScorepadGridView: View {
                     .padding(.horizontal, outerHPadding)
                     .padding(.top, 8)
 
-                    trendsBlock
+                    // The commentary hero, directly under the standings.
+                    // The old Trends list is gone: each player's story
+                    // now sits under their name in the rows above.
+                    if !displayedInsights.isEmpty {
+                        AnnounceHeroButton(isPlaying: announcer.isPlaying, roundNumber: completedRoundCount, action: toggleAnnounce)
+                            .padding(.horizontal, outerHPadding)
+                            .padding(.top, 14)
+                    }
                 }
                 .padding(.bottom, 12)
             }
 
-            VStack(spacing: 10) {
-                dealHelperText
-                    .font(.system(size: dealTextSize, weight: .semibold))
-                    .foregroundStyle(Color.paperSecondary)
-
-                PrimaryActionButton(title: "Enter Round \(game.currentRoundNumber)") {
-                    navigateToRoundEntry = true
-                }
+            ScoreboardDock(game: game) {
+                navigateToRoundEntry = true
             }
             .padding(outerHPadding)
         }
@@ -304,10 +299,8 @@ struct ScorepadGridView: View {
     /// tint + brass-gold number), 20pt bold name with an inline star for the
     /// leader, a 14pt "Leader"/"X behind" subtitle, a 14pt delta chip, and
     /// the 36pt heavy monospaced total.
-    private func standingRow(_ standing: GameStanding) -> some View {
-        let behind = max(leaderTotal - standing.total, 0)
-
-        return HStack(spacing: 14) {
+    private func standingRow(_ standing: GameStanding, subtext: String?) -> some View {
+        HStack(spacing: 14) {
             ZStack {
                 Circle()
                     .fill(standing.isLeader ? Color.brassGold.opacity(0.22) : Color.warmDisabled.opacity(0.55))
@@ -327,9 +320,13 @@ struct ScorepadGridView: View {
                             .foregroundStyle(Color.brassGold)
                     }
                 }
-                Text(standing.isLeader ? "Leader" : "\(behind) behind")
-                    .font(.system(size: standingSubtitleSize, weight: .medium))
-                    .foregroundStyle(.secondary)
+                if let subtext {
+                    Text(subtext)
+                        .font(.system(size: standingSubtitleSize, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Spacer()
@@ -355,72 +352,15 @@ struct ScorepadGridView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(minHeight: 72)
-    }
-
-    /// The standings panel's Trends block — parity with `GameView`'s
-    /// iPhone Trends section (see `displayedInsights`/`toggleAnnounce`
-    /// above), filling the dead space that used to sit below the standings
-    /// card on iPad: a small-caps "TRENDS" label, then up to 3 insight rows
-    /// in a warm-shadow card. The Announce/Stop control itself now lives
-    /// below this block as the full-width `AnnounceHeroButton` (see
-    /// `standingsPanel`), not in this header.
-    private var trendsBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("TRENDS")
-                .font(.system(size: trendsHeaderSize, weight: .bold))
-                .foregroundStyle(Color.paperSecondary)
-                .padding(.horizontal, outerHPadding)
-                .padding(.top, 16)
-
-            VStack(spacing: 0) {
-                ForEach(Array(displayedInsights.enumerated()), id: \.offset) { index, insight in
-                    trendRow(insight)
-                    if index < displayedInsights.count - 1 {
-                        Rectangle()
-                            .fill(Color(.separator).opacity(0.5))
-                            .frame(height: 0.5)
-                            .padding(.leading, 16)
-                    }
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.cardSurface)
-            )
-            .warmCardShadow()
-            .padding(.horizontal, outerHPadding)
-            .padding(.top, 8)
-
-            if !displayedInsights.isEmpty {
-                AnnounceHeroButton(isPlaying: announcer.isPlaying, roundNumber: completedRoundCount, action: toggleAnnounce)
-                    .padding(.horizontal, outerHPadding)
-                    .padding(.top, 10)
-            }
-        }
-    }
-
-    /// One Trends block row: a felt-green SF Symbol plus
-    /// `GameInsights.Insight.text`, matching `GameView`'s iPhone Trends row
-    /// at the iPad's slightly roomier card padding.
-    private func trendRow(_ insight: GameInsights.Insight) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: insight.icon)
-                .foregroundStyle(Color.feltGreen)
-                .frame(width: trendIconWidth)
-            Text(insight.text)
-                .font(.system(size: trendTextSize, weight: .medium))
-                .foregroundStyle(.primary)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(standing.spokenSummary(subtext: subtext))
     }
 
     // MARK: - Right pane: scorepad grid
 
     private var scorepadPane: some View {
         VStack(spacing: 0) {
-            ScreenHeader(eyebrow: nil, title: "Scorepad", subtitle: subtitleText, titleSize: 34)
+            ScreenHeader(eyebrow: nil, title: String(localized: "Scorepad"), subtitle: subtitleText, titleSize: 34)
                 .padding(.horizontal, outerHPadding)
 
             // The grid itself lives on a card "sheet" (same surface as the
@@ -473,6 +413,8 @@ struct ScorepadGridView: View {
             Text("RND")
                 .font(.system(size: headerRndSize, weight: .bold))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .frame(width: roundColumnWidth, alignment: .leading)
 
             ForEach(Array(participants.enumerated()), id: \.offset) { index, participant in
@@ -490,6 +432,8 @@ struct ScorepadGridView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(participants.map(\.displayNameSnapshot).joined(separator: ", "))
     }
 
     // MARK: - Body rows
@@ -553,7 +497,7 @@ struct ScorepadGridView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                         } else {
-                            Text("—")
+                            Text(verbatim: "\u{2014}")
                                 .font(.system(size: cellValueSize, weight: .bold))
                                 .foregroundStyle(Color(.tertiaryLabel))
                                 .lineLimit(1)
@@ -572,6 +516,23 @@ struct ScorepadGridView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(completedSpoken(roundNumber: roundNumber, deltas: deltas, cumulative: cumulative))
+        .accessibilityHint(String(localized: "Edits this round"))
+    }
+
+    /// "Round 3. Kelly: +40, total 90. Justin: ..." for the whole row.
+    private func completedSpoken(roundNumber: Int, deltas: [Int?], cumulative: [Int]) -> String {
+        var parts = [String(localized: "Round \(roundNumber)")]
+        for (i, participant) in participants.enumerated() {
+            let name = participant.displayNameSnapshot
+            if let delta = deltas[i] {
+                parts.append(String(localized: "\(name): \(ScoreFormat.delta(delta)), total \(ScoreFormat.score(cumulative[i]))"))
+            } else {
+                parts.append(String(localized: "\(name): no result"))
+            }
+        }
+        return parts.joined(separator: ". ")
     }
 
     /// The in-progress round: felt-green tint, "—" placeholders, and the whole
@@ -582,7 +543,7 @@ struct ScorepadGridView: View {
         } label: {
             rowShell(roundNumber: roundNumber, tinted: true, numberColor: Color.feltGreen) {
                 ForEach(participants.indices, id: \.self) { _ in
-                    Text("—")
+                    Text(verbatim: "\u{2014}")
                         .font(.system(size: cellValueSize, weight: .bold))
                         .foregroundStyle(Color(.tertiaryLabel))
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -591,18 +552,22 @@ struct ScorepadGridView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "Round \(roundNumber)") + ". " + String(localized: "In play"))
     }
 
     private func futureRow(roundNumber: Int) -> some View {
         rowShell(roundNumber: roundNumber, tinted: false, numberColor: .secondary) {
             ForEach(participants.indices, id: \.self) { _ in
-                Text("·")
+                Text(verbatim: "\u{00B7}")
                     .font(.system(size: cellValueSize, weight: .bold))
                     .foregroundStyle(Color(.tertiaryLabel))
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .opacity(0.4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "Round \(roundNumber)") + ". " + String(localized: "Not played yet"))
     }
 
     // MARK: - Pinned total row
@@ -631,5 +596,14 @@ struct ScorepadGridView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(totalSpoken)
+    }
+
+    private var totalSpoken: String {
+        let scores = participants.enumerated().map { index, participant in
+            "\(participant.displayNameSnapshot) \(ScoreFormat.score(totals[index]))"
+        }
+        return ([String(localized: "Total")] + scores).joined(separator: ". ")
     }
 }

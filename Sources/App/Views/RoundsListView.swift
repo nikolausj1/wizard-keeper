@@ -20,7 +20,7 @@ struct RoundsListView: View {
     var body: some View {
         List {
             Section {
-                ScreenHeader(title: "Rounds", subtitle: "Tap a round to edit it")
+                ScreenHeader(title: String(localized: "Rounds"), subtitle: String(localized: "Tap a round to edit it"))
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -56,6 +56,25 @@ struct RoundsListView: View {
     }
 }
 
+extension Round {
+    /// One VoiceOver sentence per round row: the round, then each player's
+    /// bid, tricks and score change. Shared by the All Rounds list and the
+    /// Game Detail breakdown so both read identically.
+    func spokenSummary(participants: [Participant]) -> String {
+        var parts = [String(localized: "Round \(roundNumber)")]
+        for participant in participants {
+            let entry = entries.first { $0.playerId == participant.playerId }
+            let name = participant.displayNameSnapshot
+            if let bid = entry?.bid, let took = entry?.tricksTaken, let delta = score(for: participant.playerId) {
+                parts.append(String(localized: "\(name): bid \(bid), tricks \(took), \(ScoreFormat.delta(delta))"))
+            } else {
+                parts.append(String(localized: "\(name): no result"))
+            }
+        }
+        return parts.joined(separator: ". ")
+    }
+}
+
 /// One round's per-player bid/took/delta breakdown, laid out the same way
 /// as `GameDetailView`'s `RoundBreakdownRow` — an evenly spaced row of
 /// compact cells so 4-6 players fit an iPhone width.
@@ -76,7 +95,7 @@ private struct RoundRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text("R\(round.roundNumber)")
+            Text(verbatim: "R\(round.roundNumber)")
                 .font(.system(size: roundLabelSize, weight: .bold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .frame(width: roundLabelWidth, alignment: .leading)
@@ -89,6 +108,8 @@ private struct RoundRow: View {
             }
         }
         .padding(.vertical, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(round.spokenSummary(participants: participants))
     }
 
     private func firstName(_ fullName: String) -> String {
@@ -110,12 +131,12 @@ private struct RoundRow: View {
                 .truncationMode(.tail)
 
             if let bid, let tricksTaken {
-                Text("\(bid)\u{2013}\(tricksTaken)")
+                Text(verbatim: "\(bid)\u{2013}\(tricksTaken)")
                     .font(.system(size: bidTakenSize, weight: .semibold, design: .monospaced))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             } else {
-                Text("\u{2013}")
+                Text(verbatim: "\u{2013}")
                     .font(.system(size: bidTakenSize, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.tertiary)
             }
@@ -128,7 +149,7 @@ private struct RoundRow: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             } else {
-                Text("\u{2013}")
+                Text(verbatim: "\u{2013}")
                     .font(.system(size: deltaSize, weight: .bold))
                     .foregroundStyle(.tertiary)
             }

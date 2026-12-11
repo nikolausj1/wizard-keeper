@@ -209,5 +209,20 @@ do {
     print("FAIL: persistent format checks — \(error)")
 }
 
+// MARK: GameFormatEnding.deals(peak:)
+check("stopAtTop peak 5", GameFormatEnding.stopAtTop.deals(peak: 5), [1, 2, 3, 4, 5])
+check("backDown peak 4", GameFormatEnding.backDown.deals(peak: 4), [1, 2, 3, 4, 3, 2, 1])
+check("backDown peak 1", GameFormatEnding.backDown.deals(peak: 1), [1])
+check("stopAtTop peak 0", GameFormatEnding.stopAtTop.deals(peak: 0), [])
+check("backDown peak 0", GameFormatEnding.backDown.deals(peak: 0), [])
+do {
+    let backDown = GameFormatEnding.backDown.deals(peak: 4)
+    let game = gameWithFourPlayers(length: backDown.count)
+    game.dealSchedule = backDown
+    check("backDown-4 totalRounds", game.totalRounds, 7)
+    check("backDown-4 round 4 cards", game.cards(forRound: 4), 4)
+    check("backDown-4 round 7 cards", game.cards(forRound: 7), 1)
+}
+
 print("\(AppGame.config.displayName) — \(checks) game format checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

@@ -1,0 +1,99 @@
+---
+title: "Showcase Manifest - Wizard Keeper"
+created: 2026-12-10
+modified: 2026-12-10
+version: 1.1
+author: Claude Sonnet 5.5 (claude-sonnet-5-5)
+tags:
+---
+
+# Showcase Manifest - Wizard Keeper
+
+## Hero moment
+
+Tapping Play Round Commentary and hearing the Australian announcer call the standings and roast the table.
+
+## Status of recordings
+
+Hero and flow recordings are NOT captured yet. They need sound, and the owner has not heard the new lines. Only raw stills exist so far.
+
+## Build captured
+
+Wizard Keeper version 1.0 build 1, Debug configuration, iOS Simulator, 2026-12-10. Light appearance unless the file name ends in `-dark`. Simulator status bar overridden to 9:41, full battery, 4 cellular bars, 3 wifi bars.
+
+## Fictional data
+
+All names (Oscar, Emma, Max, Lena) and all scores are fictional sample data from the app's sample-data mode. Nothing here is a real person or a real game.
+
+## Files (raw masters, no captions)
+
+Folder: `showcase/stills/`
+
+| File | Shows | Device | Pixel size |
+|---|---|---|---|
+| `de-ipad-bidding.png` | Place Bids, round 8, with three bids entered (2, 3, 1) and the fourth untouched | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-ipad-final.png` | Final Results with Hear the Call | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-ipad-format.png` | Game Format sheet over the scoreboard | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-ipad-home.png` | Home screen with a game in progress (Resume Game card) | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-ipad-newgame.png` | New Game, saved players not yet seated | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-ipad-scoreboard.png` | Scoreboard mid-game, round 8 of 15, with Play Round 7 Commentary | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-ipad-tricks.png` | Enter Tricks, round 8, all tricks entered | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `de-iphone-bidding.png` | Place Bids, round 8, with three bids entered (2, 3, 1) and the fourth untouched | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-final.png` | Final Results with Hear the Call | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-format.png` | Game Format sheet over the scoreboard | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-home.png` | Home screen with a game in progress (Resume Game card) | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-newgame.png` | New Game, saved players not yet seated | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-scoreboard-cardtable.png` | Scoreboard in the Card Table theme (extra master, needed for the German App Store set) | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-scoreboard.png` | Scoreboard mid-game, round 8 of 15, with Play Round 7 Commentary | iPhone 18 Pro Max | 1320 x 2868 |
+| `de-iphone-tricks.png` | Enter Tricks, round 8, all tricks entered | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-ipad-bidding.png` | Place Bids, round 8, with three bids entered (2, 3, 1) and the fourth untouched | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-final-dark.png` | Final Results, dark appearance (simctl ui appearance dark) | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-final.png` | Final Results with Hear the Call | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-format.png` | Game Format sheet over the scoreboard | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-home.png` | Home screen with a game in progress (Resume Game card) | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-newgame.png` | New Game, saved players not yet seated | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-scoreboard-dark.png` | Scoreboard, dark appearance (simctl ui appearance dark) | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-scoreboard.png` | Scoreboard mid-game, round 8 of 15, with Play Round 7 Commentary | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-ipad-tricks.png` | Enter Tricks, round 8, all tricks entered | iPad Pro 13-inch (M5) | 2064 x 2752 |
+| `en-iphone-bidding.png` | Place Bids, round 8, with three bids entered (2, 3, 1) and the fourth untouched | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-final-dark.png` | Final Results, dark appearance (simctl ui appearance dark) | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-final.png` | Final Results with Hear the Call | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-format.png` | Game Format sheet over the scoreboard | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-history.png` | History with three completed games | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-home.png` | Home screen with a game in progress (Resume Game card) | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-newgame.png` | New Game, saved players not yet seated | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-player-profile.png` | Player profile for Emma | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-scoreboard-cardtable.png` | Scoreboard in the Card Table theme | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-scoreboard-dark.png` | Scoreboard, dark appearance (simctl ui appearance dark) | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-scoreboard-walnut.png` | Scoreboard in the Walnut theme | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-scoreboard.png` | Scoreboard mid-game, round 8 of 15, with Play Round 7 Commentary | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-settings.png` | Settings (top of the list) | iPhone 18 Pro Max | 1320 x 2868 |
+| `en-iphone-tricks.png` | Enter Tricks, round 8, all tricks entered | iPhone 18 Pro Max | 1320 x 2868 |
+
+## How to reproduce
+
+Build a Debug `WizardKeeper` for the simulator, install it, then launch it with the arguments below (sample-data mode, including `-demoBids`, only exists in Debug builds). Pass the arguments after the bundle id, for example `xcrun simctl launch <udid> com.levelup.wizardkeeper -uiScreen game -demoMidGame`. For German add `-AppleLanguages "(de)" -AppleLocale de_DE`. For dark appearance run `xcrun simctl ui <udid> appearance dark` first. The arguments for each file are in this list.
+
+- `home`: `-demoMidGame`
+- `scoreboard`: `-uiScreen game -demoMidGame`
+- `bidding`: `-uiScreen bidding -demoMidGame -demoBids`
+- `tricks`: `-uiScreen results -demoMidGame`
+- `format`: `-uiScreen format -demoMidGame`
+- `final`: `-uiScreen final -demoFinal`
+- `newgame`: `-uiScreen newGame`
+- `history`: `-uiScreen history -demoHistory`
+- `player-profile`: `-uiScreen playerProfile -demoHistory`
+- `settings`: `-uiScreen settings -demoMidGame`
+- `scoreboard-dark`: `-uiScreen game -demoMidGame`
+- `final-dark`: `-uiScreen final -demoFinal`
+- `scoreboard-cardtable`: `-uiScreen game -demoMidGame -uiTheme cardTable`
+- `scoreboard-walnut`: `-uiScreen game -demoMidGame -uiTheme walnut`
+
+Note on iPad: the iPad masters include the simulator's window grip in the bottom-right corner, and the iPad status bar shows the device's English date even in the German captures.
+
+## Masters that also serve as uncaptioned App Store alternates
+
+- iPhone: `*-iphone-scoreboard`, `*-iphone-bidding`, `*-iphone-tricks`, `*-iphone-format`, `*-iphone-final`, in `en` and `de`; plus `en-iphone-scoreboard-cardtable` and `de-iphone-scoreboard-cardtable`.
+- iPad: `*-ipad-scoreboard`, `*-ipad-bidding`, `*-ipad-final`, `*-ipad-format`, in `en` and `de`.
+
+The captioned App Store compositions are built from these masters and live in `_review/app-store/` (not tracked).

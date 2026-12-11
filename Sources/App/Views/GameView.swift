@@ -1,9 +1,12 @@
 import SwiftUI
 import SwiftData
 
-/// Screen D (iPhone): standings-first scoreboard. Ranks participants by
-/// running total via `WizardEngine.placements`, shows the last-completed
-/// round's delta per player, and offers "Enter Round N". Swaps to
+/// Screen D (iPhone): the Scoreboard. A "Next hand" card (round, cards to
+/// deal, dealer, hands left) sits above the standings; each standings row
+/// carries that player's running story or score gap under the name, the
+/// last hand's delta, and the total. The commentary button is the hero
+/// below the standings, and the pinned action names what the table needs
+/// next ("Start Bidding", "Resume Bidding", "Enter Tricks"). Swaps to
 /// `FinalResultsView` once the game is complete.
 struct GameView: View {
     @Bindable var game: Game
@@ -19,8 +22,6 @@ struct GameView: View {
 
     @ScaledMetric(relativeTo: .body) private var allRoundsLabelSize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var allRoundsCountSize: CGFloat = 14
-    @ScaledMetric(relativeTo: .subheadline) private var dealHelperSize: CGFloat = 14
-    @ScaledMetric(relativeTo: .body) private var dealHelperCountSize: CGFloat = 17
 
     var body: some View {
         Group {
@@ -49,10 +50,11 @@ struct GameView: View {
         StandingsCalculator.standings(for: game)
     }
 
-    /// The current table-leading total, used to compute each non-leading
-    /// player's "X behind" subtitle.
-    private var leaderTotal: Int {
-        standings.map(\.total).max() ?? 0
+    /// The line under each player's name: a running story when there is
+    /// one, score math against the leader otherwise. See
+    /// `GameTrends.standingSubtexts`.
+    private var standingSubtexts: [UUID: String] {
+        GameTrends.standingSubtexts(for: game, standings: standings, in: modelContext)
     }
 
     /// Completed rounds in seating order, oldest first — feeds the Rounds
@@ -67,19 +69,16 @@ struct GameView: View {
         completedRounds.last?.roundNumber
     }
 
-    private var dealerName: String? {
-        game.dealer(forRound: game.currentRoundNumber)?.displayNameSnapshot
-    }
-
-    /// What the Trends section actually shows: pregame framing before
-    /// round 1's first entry, the engine's ranked insights from then on.
-    /// Shared with `ScorepadGridView`'s iPad Trends panel via `GameTrends`
-    /// so both panes always agree.
+    /// What the commentary covers: pregame framing before round 1's first
+    /// entry, the engine's ranked insights from then on. No longer listed
+    /// on screen (each player's story now sits under their name in the
+    /// standings); this feeds the announcer only. Shared with
+    /// `ScorepadGridView` via `GameTrends` so both always agree.
     private var displayedInsights: [GameInsights.Insight] {
         GameTrends.displayed(for: game, in: modelContext).insights
     }
 
-    /// Toggles the Trends section's single table-wide broadcast: reads the
+    /// Toggles the single table-wide broadcast: reads the
     /// persisted announcer voice/style and plays (or stops) the sequence
     /// for whichever insights `displayedInsights` currently shows, via
     /// `AnnouncerPlayer`. Missing clips (generation may still be running)
@@ -111,13 +110,12 @@ struct GameView: View {
     }
 
     private var inProgressBody: some View {
-        List {
+        let subtexts = standingSubtexts
+        return List {
             Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeader(eyebrow: nil, title: "Scoreboard",
-                                 subtitle: scoreboardRoundSummary(completed: completedRoundCount, total: game.totalRounds))
-                    GameFormatButton(game: game)
-                        .padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    ScreenHeader(eyebrow: nil, title: String(localized: "Scoreboard"))
+                    NextHandCard(game: game)
                 }
             }
             .listRowInsets(EdgeInsets())
@@ -126,33 +124,26 @@ struct GameView: View {
 
             Section {
                 ForEach(standings) { standing in
-                    StandingRow(standing: standing, leaderTotal: leaderTotal)
+                    StandingRow(standing: standing, subtext: subtexts[standing.id])
                 }
             } header: {
                 // Section headers sit on the page background, so they use
-                // the theme-tracking muted ink — system `.secondary` dies
+                // the theme-tracking muted ink: system `.secondary` dies
                 // against the dark-page themes' felt/walnut.
-                Text("Standings")
-                    .foregroundStyle(Color.paperSecondary)
-            }
-
-            // Always shown for an in-progress game: pregame framing before
-            // round 1's first entry, engine-derived trends from then on.
-            // Both sources always emit at least one insight, so there's no
-            // empty state to design for here anymore.
-            Section {
-                ForEach(Array(displayedInsights.enumerated()), id: \.offset) { _, insight in
-                    InsightRow(insight: insight)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Standings")
+                        .foregroundStyle(Color.paperSecondary)
+                    Spacer()
+                    if completedRoundCount > 0 {
+                        StandingsColumnsCaption()
+                    }
                 }
-            } header: {
-                Text("Trends")
-                    .foregroundStyle(Color.paperSecondary)
             }
 
-            // Hero CTA for the Trends section's single table-wide
-            // broadcast — full-width, pulses while idle to encourage the
-            // dealer to press it. Same component ScorepadGridView's iPad
-            // left panel uses (see `AnnounceHeroButton` in Theme.swift).
+            // The commentary button: the app's signature feature, so it
+            // keeps the hero treatment directly under the standings.
+            // Full-width, pulses while idle. Same component
+            // ScorepadGridView's iPad panel uses (see `AnnounceHeroButton`).
             if !displayedInsights.isEmpty {
                 Section {
                     AnnounceHeroButton(isPlaying: announcer.isPlaying, roundNumber: completedRoundCount, action: toggleAnnounce)
@@ -162,11 +153,11 @@ struct GameView: View {
                 }
             }
 
-            // "Share the Call" — export the just-played broadcast as a
-            // vertical MP4. Sits just under the Announce hero, smaller and
-            // secondary; self-gates on `hasShareableBroadcast && !isPlaying`,
-            // so the whole section only appears once there's a broadcast to
-            // share and it isn't mid-playback.
+            // "Share the Call": export the just-played broadcast as a
+            // vertical MP4. Sits just under the commentary hero, smaller
+            // and secondary; self-gates on `hasShareableBroadcast &&
+            // !isPlaying`, so the whole section only appears once there's a
+            // broadcast to share and it isn't mid-playback.
             if announcer.hasShareableBroadcast && !announcer.isPlaying {
                 Section {
                     ShareCallButton()
@@ -200,14 +191,8 @@ struct GameView: View {
         .listSectionSpacing(.compact)
         .paperBackground()
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                dealHelperText
-                    .font(.system(size: dealHelperSize, weight: .semibold))
-                    .foregroundStyle(Color.paperSecondary)
-
-                PrimaryActionButton(title: "Enter Round \(game.currentRoundNumber)") {
-                    navigateToRoundEntry = true
-                }
+            ScoreboardDock(game: game) {
+                navigateToRoundEntry = true
             }
             .padding(.horizontal)
             .padding(.top, 8)
@@ -215,7 +200,7 @@ struct GameView: View {
             // `paperBase`, not `.bar`: the system material renders as a
             // light gray band that clashes with the dark-page themes; a
             // near-opaque page-color wash blends into every theme.
-            .background(Color.paperBase.opacity(0.96))
+            .background(Color.paperBase)
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -232,7 +217,9 @@ struct GameView: View {
                         showUndoConfirm = true
                     } label: {
                         Image(systemName: "arrow.uturn.backward")
+                            .toolbarInk()
                     }
+                    .accessibilityLabel("Reopen last round")
                 }
             }
         }
@@ -254,32 +241,14 @@ struct GameView: View {
         }
     }
 
-    /// "Deal **N cards** to each player" — the card-count segment is the
-    /// hero (17pt heavy primary) against the rest of the line's ambient
-    /// secondary/semibold styling. When a dealer is known (inferred or
-    /// toggle-driven), appends " · <Name> deals".
-    private var dealHelperText: Text {
-        let n = game.cards(forRound: game.currentRoundNumber)
-        var text = Text("Deal ")
-            + Text("\(n) card\(n == 1 ? "" : "s")")
-            .font(.system(size: dealHelperCountSize, weight: .heavy))
-            .foregroundStyle(.primary)
-            + Text(" to each player")
-        if let dealerName {
-            text = text + Text(" · \(dealerName) deals")
-        }
-        return text
-    }
-
-    /// One standings row: rank badge, name, "Leader"/"X behind" subtitle,
-    /// last-round delta chip, and the running total (the biggest text on
-    /// screen).
+    /// One standings row: rank badge, name, the player's story or score
+    /// gap underneath, last-hand delta chip, and the running total (the
+    /// biggest text on screen).
     private struct StandingRow: View {
         let standing: GameStanding
-        let leaderTotal: Int
+        /// Line under the name; `nil` before the first hand is scored.
+        let subtext: String?
         @ObservedObject private var themeManager = ThemeManager.shared
-
-        private var behind: Int { max(leaderTotal - standing.total, 0) }
 
         @ScaledMetric(relativeTo: .body) private var rankCircleSize: CGFloat = 30
         @ScaledMetric(relativeTo: .caption) private var rankNumberSize: CGFloat = 14
@@ -288,6 +257,10 @@ struct GameView: View {
         @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 13.5
         @ScaledMetric(relativeTo: .caption) private var deltaSize: CGFloat = 13
         @ScaledMetric(relativeTo: .largeTitle) private var totalSize: CGFloat = 32
+
+        private var spokenSummary: String {
+            standing.spokenSummary(subtext: subtext)
+        }
 
         var body: some View {
             HStack(spacing: 12) {
@@ -304,18 +277,23 @@ struct GameView: View {
                     HStack(spacing: 5) {
                         Text(standing.name)
                             .font(.system(size: nameSize, weight: .bold))
+                            .lineLimit(1)
                         if standing.isLeader {
                             Image(systemName: "star.fill")
                                 .font(.system(size: starSize))
                                 .foregroundStyle(Color.brassGold)
                         }
                     }
-                    Text(standing.isLeader ? "Leader" : "\(behind) behind")
-                        .font(.system(size: subtitleSize, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    if let subtext {
+                        Text(subtext)
+                            .font(.system(size: subtitleSize, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
-                Spacer()
+                Spacer(minLength: 6)
 
                 HStack(spacing: 8) {
                     if let delta = standing.delta {
@@ -334,38 +312,14 @@ struct GameView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
+                .layoutPriority(1)
             }
             .padding(.vertical, 2)
             .frame(minHeight: 56)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             .listRowBackground(Color.cardSurface)
-        }
-    }
-
-    /// One row in the Trends section: a felt-green SF Symbol plus
-    /// `GameInsights.Insight.text`. Per-row playback was replaced by a
-    /// single table-wide broadcast — now the full-width `AnnounceHeroButton`
-    /// below the Trends card (see `toggleAnnounce`) — so this row is icon +
-    /// text only again.
-    private struct InsightRow: View {
-        let insight: GameInsights.Insight
-        @ObservedObject private var themeManager = ThemeManager.shared
-
-        @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 20
-        @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 15
-
-        var body: some View {
-            HStack(spacing: 10) {
-                Image(systemName: insight.icon)
-                    .foregroundStyle(Color.feltGreen)
-                    .frame(width: iconWidth)
-                Text(insight.text)
-                    .font(.system(size: textSize, weight: .medium))
-                    .foregroundStyle(.primary)
-            }
-            .padding(.vertical, 6)
-            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-            .listRowBackground(Color.cardSurface)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenSummary)
         }
     }
 }

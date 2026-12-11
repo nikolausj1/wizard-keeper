@@ -49,11 +49,11 @@ struct GameDetailView: View {
     }
 
     private var titleText: String {
-        winnerNames.isEmpty ? "Game" : "\(winnerNames) won"
+        winnerNames.isEmpty ? String(localized: "Game") : String(localized: "Won by \(winnerNames)")
     }
 
     private var dateText: String {
-        guard let date = game.completedAt else { return "Unknown date" }
+        guard let date = game.completedAt else { return String(localized: "Unknown date") }
         return date.formatted(date: .abbreviated, time: .omitted)
     }
 
@@ -66,7 +66,7 @@ struct GameDetailView: View {
             Section {
                 ScreenHeader(
                     title: titleText,
-                    subtitle: "\(dateText) \u{00B7} \(game.totalRounds) round\(game.totalRounds == 1 ? "" : "s")"
+                    subtitle: String(localized: "\(dateText) \u{00B7} \(game.totalRounds) rounds")
                 )
             }
             .listRowInsets(EdgeInsets())
@@ -124,9 +124,11 @@ struct GameDetailView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     ShareLink(
                         item: Image(uiImage: recapImage),
-                        preview: SharePreview("Game Recap", image: Image(uiImage: recapImage))
+                        preview: SharePreview(String(localized: "Game Recap"), image: Image(uiImage: recapImage))
                     ) {
                         Image(systemName: "square.and.arrow.up")
+                            .toolbarInk()
+                            .accessibilityLabel("Share")
                     }
                 }
             }
@@ -136,6 +138,10 @@ struct GameDetailView: View {
                 recapImage = RecapCardRenderer.renderRecapImage(for: game)
             }
         }
+    }
+
+    private func spoken(_ standing: Standing) -> String {
+        [String(localized: "Place \(standing.rank)"), standing.name, Count.points(standing.total)].joined(separator: ", ")
     }
 
     private func standingRow(_ standing: Standing) -> some View {
@@ -156,6 +162,7 @@ struct GameDetailView: View {
                     Image(systemName: "star.fill")
                         .font(.caption2)
                         .foregroundStyle(Color.brassGold)
+                        .accessibilityHidden(true)
                 }
             }
 
@@ -166,6 +173,10 @@ struct GameDetailView: View {
                 .monospacedDigit()
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(standing.isWinner
+            ? spoken(standing) + ". " + String(localized: "Won the game")
+            : spoken(standing))
     }
 }
 
@@ -189,7 +200,7 @@ private struct RoundBreakdownRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text("R\(round.roundNumber)")
+            Text(verbatim: "R\(round.roundNumber)")
                 .font(.system(size: roundLabelSize, weight: .bold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
@@ -202,6 +213,8 @@ private struct RoundBreakdownRow: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(round.spokenSummary(participants: participants))
     }
 
     private func firstName(_ fullName: String) -> String {
@@ -223,10 +236,10 @@ private struct RoundBreakdownRow: View {
                 .truncationMode(.tail)
 
             if let bid, let tricksTaken {
-                Text("\(bid)\u{2013}\(tricksTaken)")
+                Text(verbatim: "\(bid)\u{2013}\(tricksTaken)")
                     .font(.system(size: cellScoreSize, weight: .semibold, design: .monospaced))
             } else {
-                Text("\u{2013}")
+                Text(verbatim: "\u{2013}")
                     .font(.system(size: cellScoreSize, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.tertiary)
             }
@@ -237,7 +250,7 @@ private struct RoundBreakdownRow: View {
                     .monospacedDigit()
                     .foregroundStyle(delta >= 0 ? Color.feltGreen : Color.terracotta)
             } else {
-                Text("\u{2013}")
+                Text(verbatim: "\u{2013}")
                     .font(.system(size: cellDeltaSize, weight: .bold))
                     .foregroundStyle(.tertiary)
             }

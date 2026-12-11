@@ -47,16 +47,18 @@ public struct GameVariant {
     /// gain. Wizard: 40+ (a made 2-bid). Oh Hell: 12+ (a made 2-bid).
     public let bigRoundThreshold: Int
 
-    /// Whether this app target may offer the Spicy announcer tier
-    /// (`AnnouncerStyle.spicy`, adults-only profanity). `false` for the
-    /// two clean, all-ages targets (WizardKeeper, OhHellKeeper) — Spicy is
-    /// hidden from Settings and never selectable there, even if a stored
-    /// value predates the flag. `true` only for the TrashTalkKeeper target,
-    /// which is the sole app that bundles the Spicy clip pack
-    /// (`Sources/App/Resources/AnnouncerSpicy/`). Purely a UI/behavior
-    /// gate — it does not affect scoring or schedules — but it lives here
-    /// alongside the rest of the per-app config so every app-specific
-    /// switch is in one place.
+    /// Whether this app target offers a third announcer tier
+    /// (`AnnouncerStyle.spicy`, bucket 3). `false` for the all-ages
+    /// OhHellKeeper target: the tier is hidden from Settings and never
+    /// selectable there, even if a stored value predates the flag. `true`
+    /// for WizardKeeper (13+, bundles the mild-language Savage pack,
+    /// `Sources/App/Resources/AnnouncerSavage/`) and TrashTalkKeeper (18+,
+    /// bundles the Spicy pack, `Sources/App/Resources/AnnouncerSpicy/`).
+    /// The name predates Savage: it gates the tier, and the bundled pack
+    /// decides what the tier is (see `AnnouncerTopTier` in the App layer).
+    /// Purely a UI/behavior gate: it does not affect scoring or schedules,
+    /// but it lives here alongside the rest of the per-app config so every
+    /// app-specific switch is in one place.
     public let allowsSpicyTier: Bool
 
     public init(

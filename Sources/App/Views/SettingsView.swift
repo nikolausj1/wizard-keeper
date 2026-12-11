@@ -35,6 +35,20 @@ struct SettingsView: View {
 /// The actual form, split out so it can hold a `@Bindable` wrapper around
 /// an already-fetched (non-optional) `AppSettings`.
 private struct SettingsForm: View {
+    /// "1.0 (1)": short version, then build number in parentheses.
+    private static var versionString: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
+    /// True when the app resolved to a non-English localization (the
+    /// announcer audio is English-only, so the Settings footer says so).
+    private static var appIsNotEnglish: Bool {
+        (Bundle.main.preferredLocalizations.first ?? "en") != "en"
+    }
+
     @Bindable var settings: AppSettings
     @Environment(\.modelContext) private var modelContext
     @ObservedObject private var themeManager = ThemeManager.shared
@@ -68,7 +82,7 @@ private struct SettingsForm: View {
     var body: some View {
         List {
             Section {
-                ScreenHeader(title: "Settings")
+                ScreenHeader(title: String(localized: "Settings"))
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -105,7 +119,7 @@ private struct SettingsForm: View {
                         Text("A missed bid still scores 1 point per trick taken.")
                             .foregroundStyle(Color.paperSecondary)
                     }
-                    Text("Rule changes apply to new games — games in progress keep the rules they started with.")
+                    Text("Rule changes apply to new games. Games in progress keep the rules they started with.")
                         .foregroundStyle(Color.paperSecondary)
                 }
             }
@@ -126,8 +140,8 @@ private struct SettingsForm: View {
                     .foregroundStyle(Color.paperSecondary)
             } footer: {
                 Text(AppGame.config.id == "ohHell"
-     ? "Full length deals 1 card up to 52 \u{00F7} players, then back down to 1."
-     : "Full length deals 60 \u{00F7} players cards per game.")
+                     ? String(localized: "Full length deals 1 card up to 52 \u{00F7} players, then back down to 1.")
+                     : String(localized: "Full length deals 60 \u{00F7} players cards per game."))
                     .foregroundStyle(Color.paperSecondary)
             }
 
@@ -154,7 +168,7 @@ private struct SettingsForm: View {
                 Text("Feel")
                     .foregroundStyle(Color.paperSecondary)
             } footer: {
-                Text("Theme and Appearance combine — pick a color theme, then light or dark within it.")
+                Text("Theme and Appearance combine: pick a color theme, then light or dark within it.")
                     .foregroundStyle(Color.paperSecondary)
             }
 
@@ -162,9 +176,8 @@ private struct SettingsForm: View {
                 // Voice picker removed 2026-07-12: Jessica retired (single
                 // voice = no choice to offer). Charlie is the announcer.
                 Picker("Style", selection: $settings.announcerStyleSelection) {
-                    // Spicy is hidden on clean, all-ages targets — they
-                    // don't bundle its clips either (see
-                    // `GameVariant.allowsSpicyTier`, `AppGame.config`).
+                    // The third tier is offered only where the target
+                    // ships a pack for it (see `AnnouncerTopTier`).
                     ForEach(AnnouncerStyle.allCases.filter { $0 != .spicy || AppGame.config.allowsSpicyTier }) { style in
                         Text(style.displayName).tag(style)
                     }
@@ -173,7 +186,7 @@ private struct SettingsForm: View {
                 .listRowBackground(Color.cardSurface)
                 Button(action: togglePreview) {
                     Label(
-                        announcer.isPlaying ? "Stop" : "Preview Voice",
+                        announcer.isPlaying ? String(localized: "Stop") : String(localized: "Preview Voice"),
                         systemImage: announcer.isPlaying ? "stop.fill" : "speaker.wave.2.fill"
                     )
                 }
@@ -182,20 +195,23 @@ private struct SettingsForm: View {
                 Text("Announcer")
                     .foregroundStyle(Color.paperSecondary)
             } footer: {
-                // Spicy uses mild-to-real profanity — it's bundled and
-                // selectable only in the TrashTalkKeeper target (see
-                // `AnnouncerStyle`'s doc comment in Announcer.swift and
-                // `GameVariant.allowsSpicyTier`). Clean targets don't even
-                // show the option above, so the footer says nothing about
-                // it there.
-                if AppGame.config.allowsSpicyTier {
-                    Text("Spicy is for adult tables.")
-                        .foregroundStyle(Color.paperSecondary)
+                // Says what the third tier is, where there is one, and
+                // (outside English) that the clips stay English.
+                VStack(alignment: .leading, spacing: 10) {
+                    if Self.appIsNotEnglish {
+                        Text("The announcer speaks English.")
+                            .foregroundStyle(Color.paperSecondary)
+                            .accessibilityIdentifier("announcerEnglishNote")
+                    }
+                    if let topTier = AnnouncerTopTier.bundled {
+                        Text(topTier.settingsFootnote)
+                            .foregroundStyle(Color.paperSecondary)
+                    }
                 }
             }
 
             Section {
-                LabeledContent("Version", value: "0.1.0")
+                LabeledContent("Version", value: Self.versionString)
                     .listRowBackground(Color.cardSurface)
                 Text("Made for family game night")
                     .foregroundStyle(.secondary)
