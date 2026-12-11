@@ -2,7 +2,7 @@
 title: App Store Listing
 created: 2026-12-10
 modified: 2026-12-11
-version: 1.9
+version: 1.11
 author: Claude Sonnet 5.5 (claude-sonnet-5-5)
 tags:
 ---
@@ -252,26 +252,29 @@ All audio is pre-recorded and bundled with the app. The app makes no network req
 
 ## Entered in App Store Connect
 
-Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, both descriptions and the English promotional text were entered again on 2026-12-11 and read back identical to this document. **The Notes for App Review in App Store Connect still hold the 2026-12-10 text (three styles).** Apple refused the update: that record now needs the App Review contact details (first name, last name, email, phone with country code) before it accepts any change. Once the owner has added them, enter the notes above. Nothing was submitted for review.
+Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, both descriptions and the English promotional text were entered again on 2026-12-11 and read back identical to this document. The Notes for App Review above went in on 2026-12-11 together with the owner's App Review contact details (Apple refused any change to the notes until the contact details were set), and read back identical. Nothing was submitted for review.
 
 | Entered | Not entered yet |
 |---|---|
-| Name and subtitle, both languages | App Review contact details (name, phone, email) |
-| Description, keywords, promotional text, both languages | Screenshots |
-| Support, marketing and privacy policy URLs, both languages | The build |
+| Name and subtitle, both languages | The build |
+| Description, keywords, promotional text, both languages | |
+| Support, marketing and privacy policy URLs, both languages | |
 | Categories: Utilities, Entertainment | |
 | Copyright line | |
-| Notes for App Review (2026-12-10 text; the version 1.9 notes are not in yet) | |
+| Notes for App Review, version 1.9 text, and the App Review contact details | |
 | Content rights: no third-party content | |
 | Age rating answers: 13+ | |
 | App Privacy: Data Not Collected, published | |
 | Price: free | |
 | Availability: 174 countries and regions, China mainland left out | |
+| Screenshots, both languages: 6 iPhone (6.9-inch slot), 4 iPad (13-inch slot), uploaded 2026-12-11 | |
 
 - Text fields: every one matched this document character for character when read back through the API.
 - Age rating: the live form has 26 questions. Profanity or Crude Humor is Frequent/Intense; every other answer is None or No, including four the worksheet below does not list (dating and relationships, shared location, social media, loot boxes). Apple shows 13+ in 172 countries or regions, 12+ in Vietnam and Korea and on systems earlier than version 26, and a self-rated 12 in Brazil.
 - App Privacy: publishing carries Apple's statement that the answers are accurate and will be updated if the app's data practices change.
 - Availability: countries and regions Apple adds later are included automatically. The App Compliance page lists two China mainland items as Missing Info (Security Assessment, AI Generated or Synthetic Content); they matter only if China mainland is switched on. The same page shows the Digital Services Act status as non-trader for this app.
+- Screenshots: uploaded on 2026-12-11 through the API from `_review/app-store/`, in the storyboard order above, after the round 2 screen changes. Apple processed all 20 with no errors, and the version page shows them; the iPhone set also fills the smaller iPhone sizes. The iPhone Duo slot is empty (optional), as are app previews and the new product page header image.
+- Not filled in, on purpose: App Accessibility (optional labels on the product page that claim support for VoiceOver, larger text and so on; only claim what has been tested).
 - Left at Apple's defaults: the app is offered on Apple silicon Macs (the box is ticked by default), and the Apple Vision Pro option below it was not changed either. Neither platform has been tested.
 - "What's New" is not shown for a first version, so that text waits for the first update.
 

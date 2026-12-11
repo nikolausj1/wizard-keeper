@@ -12,6 +12,7 @@ struct GameView: View {
     @Bindable var game: Game
     @State private var navigateToRoundEntry = false
     @State private var showUndoConfirm = false
+    @State private var showAllRounds = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.modelContext) private var modelContext
     @ObservedObject private var themeManager = ThemeManager.shared
@@ -153,37 +154,38 @@ struct GameView: View {
                 }
             }
 
-            // "Share the Call": export the just-played broadcast as a
-            // vertical MP4. Sits just under the commentary hero, smaller
-            // and secondary; self-gates on `hasShareableBroadcast &&
-            // !isPlaying`, so the whole section only appears once there's a
-            // broadcast to share and it isn't mid-playback.
-            if announcer.hasShareableBroadcast && !announcer.isPlaying {
-                Section {
-                    ShareCallButton()
-                        .frame(maxWidth: .infinity)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
+            // "Share the Call" for the commentary just played lives in the
+            // Game Options menu (the three dots), not under this button.
 
+            // A plain line on the page, not a card: as a cream card it read
+            // like a second call to action next to the commentary button.
             if !completedRounds.isEmpty {
                 Section {
-                    NavigationLink {
-                        RoundsListView(game: game)
+                    Button {
+                        showAllRounds = true
                     } label: {
-                        HStack {
+                        HStack(spacing: 6) {
                             Text("All Rounds")
                                 .font(.system(size: allRoundsLabelSize, weight: .semibold))
+                                .foregroundStyle(Color.espressoInk)
                             Spacer()
                             Text("\(completedRoundCount) played")
                                 .font(.system(size: allRoundsCountSize, weight: .medium))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.paperSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.paperSecondary)
+                                .accessibilityHidden(true)
                         }
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, 4)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .listRowBackground(Color.cardSurface)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("allRounds")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
         }
@@ -235,6 +237,9 @@ struct GameView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You'll be able to re-enter its bids and tricks. Totals update automatically.")
+        }
+        .navigationDestination(isPresented: $showAllRounds) {
+            RoundsListView(game: game)
         }
         .navigationDestination(isPresented: $navigateToRoundEntry) {
             RoundEntryView(game: game, roundNumber: game.currentRoundNumber)

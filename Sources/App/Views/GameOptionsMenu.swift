@@ -12,10 +12,14 @@ import SwiftData
 /// Bundles the three in-flight adjustments a table asks for mid-game:
 /// shortening (or lengthening) the game, ending it early with the current
 /// totals, and seating a player who joins after the game has started.
+/// It also holds "Share the Call" for the last commentary played, which
+/// used to be a button under the commentary button on the Scoreboard.
 struct GameOptionsMenu: View {
     @Bindable var game: Game
     @Environment(\.modelContext) private var modelContext
     @ObservedObject private var themeManager = ThemeManager.shared
+    @ObservedObject private var announcer = AnnouncerPlayer.shared
+    @StateObject private var share = ShareCallController()
 
     @State private var showLengthSheet = false
     @State private var showEndGameConfirm = false
@@ -48,6 +52,15 @@ struct GameOptionsMenu: View {
 
     var body: some View {
         Menu {
+            // Greyed out until a commentary has been played, and while one
+            // is playing or the video is being made.
+            Button(action: share.start) {
+                Label("Share the Call", systemImage: "square.and.arrow.up")
+            }
+            .disabled(!announcer.hasShareableBroadcast || announcer.isPlaying || share.isRendering)
+
+            Divider()
+
             Button {
                 showLengthSheet = true
             } label: {
@@ -76,10 +89,24 @@ struct GameOptionsMenu: View {
                 Label("Settings", systemImage: "gear")
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .toolbarInk()
-                .accessibilityLabel("Game options")
+            // The menu has closed by the time the video is being made, so
+            // the spinner takes the icon's place until the share sheet opens.
+            if share.isRendering {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Preparing…")
+            } else {
+                Image(systemName: "ellipsis.circle")
+                    .toolbarInk()
+                    .accessibilityLabel("Game options")
+            }
         }
+        .sheet(isPresented: $share.showShare) {
+            if let shareURL = share.shareURL {
+                ShareSheet(items: [shareURL])
+            }
+        }
+        .onDisappear(perform: share.cancel)
         .sheet(isPresented: $showLengthSheet) {
             GameLengthSheet(game: game, minRoundCount: minRoundCount, maxRoundCount: maxRoundCount)
         }

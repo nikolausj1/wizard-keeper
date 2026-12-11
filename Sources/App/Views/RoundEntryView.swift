@@ -121,8 +121,10 @@ struct RoundEntryView: View {
         // `-demoBids` (sample-data screenshots only): the first three players in
         // bid order bid 2, 3 and 1 through the same `recordBid` path the stepper
         // uses. The launch accessor is empty in Release, so this is inert there.
-        if WizardKeeperApp.launchArguments.contains("-demoBids") {
-            for (seat, bid) in zip(game.bidOrder(forRound: roundNumber), [2, 3, 1]) {
+        // `-demoBidsAll` adds a zero bid for the fourth player, so every bid is in.
+        if WizardKeeperApp.launchArguments.contains("-demoBids") || WizardKeeperApp.launchArguments.contains("-demoBidsAll") {
+            let demoBids = WizardKeeperApp.launchArguments.contains("-demoBidsAll") ? [2, 3, 1, 0] : [2, 3, 1]
+            for (seat, bid) in zip(game.bidOrder(forRound: roundNumber), demoBids) {
                 game.recordBid(bid, forSeat: seat, in: newRound)
             }
         }
@@ -248,26 +250,51 @@ private struct BiddingView: View {
         return String(localized: "Keep going in turn order.")
     }
 
-    /// "2 of 4 bids entered" with one pip per player and a hint line.
+    @ScaledMetric(relativeTo: .body) private var ringCountSize: CGFloat = 19
+
+    /// The bids box: a gold ring that fills as bids come in, with the count
+    /// inside, beside "3 of 4 bids entered" and a hint. The ring turns into
+    /// a check once every bid is in. Chosen by Justin on 2026-12-11 over a
+    /// row of one dash per player, which he did not like.
     private var bidMeter: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("\(bidsEntered) of \(round.entries.count) bids entered")
-                    .font(.system(size: meterTitleSize, weight: .bold))
-                    .foregroundStyle(Color.espressoInk)
-                Spacer(minLength: 8)
-                HStack(spacing: 4) {
-                    ForEach(0..<round.entries.count, id: \.self) { index in
-                        Capsule()
-                            .fill(index < bidsEntered ? Color.appTint : Color.espressoInk.opacity(0.25))
-                            .frame(width: 18, height: 5)
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .stroke(Color.espressoInk.opacity(0.16), lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: round.entries.isEmpty ? 0 : CGFloat(bidsEntered) / CGFloat(round.entries.count))
+                    .stroke(Color.appTint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                if allBidsIn {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: ringCountSize, weight: .heavy))
+                        .foregroundStyle(Color.appTint)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 1) {
+                        Text(verbatim: "\(bidsEntered)")
+                            .font(.system(size: ringCountSize, weight: .heavy))
+                            .foregroundStyle(Color.espressoInk)
+                        Text(verbatim: "/\(round.entries.count)")
+                            .font(.system(size: meterHintSize, weight: .bold))
+                            .foregroundStyle(Color.paperSecondary)
                     }
                 }
-                .accessibilityHidden(true)
             }
-            Text(meterHint)
-                .font(.system(size: meterHintSize, weight: .medium))
-                .foregroundStyle(Color.paperSecondary)
+            .frame(width: 54, height: 54)
+            .animation(.easeOut(duration: 0.25), value: bidsEntered)
+            // The text beside it says the same thing.
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(allBidsIn ? String(localized: "All bids are in.") : String(localized: "\(bidsEntered) of \(round.entries.count) bids entered"))
+                    .font(.system(size: meterTitleSize, weight: .bold))
+                    .foregroundStyle(Color.espressoInk)
+                if !allBidsIn {
+                    Text(meterHint)
+                        .font(.system(size: meterHintSize, weight: .medium))
+                        .foregroundStyle(Color.paperSecondary)
+                }
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

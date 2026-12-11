@@ -310,28 +310,62 @@ extension View {
         self
             .scrollContentBackground(.hidden)
             .background(PaperBackground())
+            .themedNavBar()
+    }
+
+    /// See `NavBarStyle`. Applied by `paperBackground()` and by `RootView`.
+    func themedNavBar() -> some View {
+        background(NavBarStyle(style: ThemeManager.shared.theme.palette.navBarScheme == .dark ? .dark : .unspecified))
     }
 }
 
-/// Quick Card Table / Dark toggle for the scoreboard toolbar: Dark saves
-/// battery on OLED phones during long game nights. Writes through to the
-/// persisted `AppSettings.look` (which `RootView` applies globally), so the
-/// choice sticks and the Settings picker stays in sync.
-/// Ink for icons and labels that sit on the navigation bar's glass capsule.
-/// On the dark-page themes (Card Table, Walnut) in LIGHT mode that capsule
-/// renders pale (about #8AB49F / #AB9D8D), so the usual brass tint or cream
-/// ink drops to roughly 1.1:1 to 2.2:1. A fixed dark espresso reads at 4.5:1
-/// or better on both; everywhere else (Parchment, and dark mode, where the
-/// capsule is dark) the caller's usual color is kept.
+/// Sets the navigation bar's own light or dark style from the active theme.
+/// On the dark-page themes (Card Table) the system drew the bar's glass
+/// button containers for a light screen: pale mint capsules on the felt,
+/// which pulled the eye away from the page (Justin's screen review,
+/// 2026-12-11). `toolbarColorScheme(.dark)` and a visible bar background do
+/// not change those containers; forcing the bar itself dark does, and they
+/// become the same quiet glass the Dark look has. One bar serves every
+/// screen of a navigation stack, so `RootView` covers the main stack and
+/// `paperBackground()` covers each sheet's own stack.
+struct NavBarStyle: UIViewControllerRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+
+    func updateUIViewController(_ controller: Probe, context: Context) {
+        controller.style = style
+        controller.apply()
+    }
+
+    final class Probe: UIViewController {
+        var style: UIUserInterfaceStyle = .unspecified
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        func apply() {
+            navigationController?.navigationBar.overrideUserInterfaceStyle = style
+        }
+    }
+}
+
+/// Ink for icons and labels on the navigation bar's glass buttons. The bar
+/// is drawn dark in both looks (see `NavBarStyle`), so the app tint (brass)
+/// reads on it and is left alone; `fallback` is for a label that needs its
+/// own color (the labeled back button uses the page ink).
 private struct ToolbarInk: ViewModifier {
-    @ObservedObject private var themeManager = ThemeManager.shared
-    @Environment(\.colorScheme) private var colorScheme
     let fallback: Color?
 
     func body(content: Content) -> some View {
-        if themeManager.theme.palette.navBarScheme == .dark && colorScheme == .light {
-            content.foregroundStyle(Color(red: 0.169, green: 0.129, blue: 0.094))
-        } else if let fallback {
+        if let fallback {
             content.foregroundStyle(fallback)
         } else {
             content
@@ -347,6 +381,10 @@ extension View {
     }
 }
 
+/// Quick Card Table / Dark toggle for the scoreboard toolbar: Dark saves
+/// battery on OLED phones during long game nights. Writes through to the
+/// persisted `AppSettings.look` (which `RootView` applies globally), so the
+/// choice sticks and the Settings picker stays in sync.
 struct AppearanceToggleButton: View {
     // Observes the theme so this leaf re-renders on a live theme
     // switch — SwiftUI's diffing would otherwise skip it when its

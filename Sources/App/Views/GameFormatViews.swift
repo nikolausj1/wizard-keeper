@@ -32,7 +32,8 @@ extension GameFormatEnding {
 }
 
 /// Toolbar entry point into the format editor (Place Bids / Enter Tricks).
-/// The Scoreboard reaches the same sheet through `NextHandCard`.
+/// The Scoreboard reaches the same sheet through `NextHandCard`. Icon only:
+/// the words crowded the header; VoiceOver still reads "Change Game Format".
 struct GameFormatButton: View {
     let game: Game
     @State private var showingFormat = false
@@ -41,15 +42,10 @@ struct GameFormatButton: View {
         Button {
             showingFormat = true
         } label: {
-            Label("Change Game Format", systemImage: "slider.horizontal.3")
-                .labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(.semibold))
-                .toolbarInk(fallback: Color.espressoInk)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(minHeight: 44)
+            Image(systemName: "slider.horizontal.3")
+                .toolbarInk()
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel("Change Game Format")
         .accessibilityIdentifier("changeGameFormat")
         .sheet(isPresented: $showingFormat) {
             GameFormatSheet(game: game)

@@ -1,8 +1,8 @@
 ---
 title: "Wizard Keeper - Product Requirements Document"
 created: 2026-07-10
-modified: 2026-12-10
-version: 1.9
+modified: 2026-12-11
+version: 1.10
 author: Claude (claude-opus-4-8, claude-fable-5, claude-fable-5-2)
 tags: [prd, ios, wizard, scorekeeper]
 ---
@@ -173,7 +173,7 @@ Prescriptive. **Chosen direction (locked 2026-07-10): Apple Native** — pure iO
 - **Layout intent:** generous spacing, large tap targets (min 44pt), minimal chrome — one adult entering scores quickly; standings glanceable across the table. iPhone: standings-first list. **iPad (decided 2026-07-10 after Justin reviewed the first grid build): a two-pane layout** — a large-type standings panel (ranks, delta chips, ~36pt totals, deal helper + Enter Round button) beside the scorepad grid, scaled for the 13" canvas rather than ported from the mockup's small frame. The mockup defines structure and hierarchy; **type sizes scale up from the mockup's pixel values** (Justin found the literal sizes too small on both devices — totals ~32pt on iPhone, grid deltas ~18pt on iPad).
 - **Motion:** standard iOS transitions and subtle number-change animations; a brief, restrained winner moment (confetti-free by default — a gold star and a spring animation is enough). Haptics on confirm and on winning.
 - **Reference app (inspiration, not a spec):** *Wizard Scorecery* (App Store, Coobro LLC) — good bar for fast entry and a clean scoreboard; we go further with saved profiles, lifetime stats, and house-rule toggles.
-- **Polish pass (resolved 2026-07-10):** Justin reviewed two texture candidates and picked **"Paper Whisper"** (`_review/texture-A-paper-whisper.html`): page backgrounds warm from system gray to cream `#F4F0E8` with a ~3.5% paper-grain tile, **light mode only** — dark mode stays pure system, cards/rows/components untouched. **App icon (final): the wizard hat** (`_review/icon-1-hat.png`), white hat + gold star on deep indigo.
+- **Polish pass (resolved 2026-07-10):** Justin reviewed two texture candidates and picked **"Paper Whisper"** (`_review/texture-A-paper-whisper.html`): page backgrounds warm from system gray to cream `#F4F0E8` with a ~3.5% paper-grain tile, **light mode only** — dark mode stays pure system, cards/rows/components untouched. **App icon (final): the wizard hat** (`_review/icon-1-hat.png`), white hat + gold star on deep indigo. **Replaced 2026-12-11** by Justin's own drawing: a cream wizard hat with a W card and two stars, beside a gold speech bubble, on teal. The vector master, the mark and the wordmark lockups are in `brand/`.
 - **Retired direction:** the full handwritten-paper-scorecard concept (candidates A/B/C in `_review/`) was explored in mockups and not chosen. Do not reintroduce handwritten fonts or analog flourishes; texture, if any, arrives only via the deferred polish pass above.
 
 ## 8. Data Model

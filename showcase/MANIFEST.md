@@ -2,7 +2,7 @@
 title: "Showcase Manifest - Wizard Keeper"
 created: 2026-12-10
 modified: 2026-12-11
-version: 1.4
+version: 1.6
 author: Claude Sonnet 5.5 (claude-sonnet-5-5)
 tags:
 ---
@@ -19,7 +19,11 @@ Hero and flow recordings are NOT captured yet. They need sound, and the owner ha
 
 ## Build captured
 
-Wizard Keeper version 1.0 build 1, Debug configuration, iOS Simulator, re-shot 2026-12-11 in the app's current looks. The default look is Card Table (green felt page, cream cards); files ending in `-dark` use the Dark look. Simulator status bar overridden to 9:41, full battery, 4 cellular bars, 3 wifi bars.
+Wizard Keeper version 1.0 build 1, Debug configuration, iOS Simulator, re-shot 2026-12-11 in the app's current looks, and shot once more the same day after the round 2 screen changes (dark-green header buttons, Share the Call in the three-dots menu, All Rounds as a plain line, an icon-only Change Game Format button, and a gold ring that counts the bids on Place Bids). The default look is Card Table (green felt page, cream cards); files ending in `-dark` use the Dark look. Simulator status bar overridden to 9:41, full battery, 4 cellular bars, 3 wifi bars.
+
+## Brand
+
+The app icon (new drawing, 2026-12-11), the bare mark and the wordmark lockups live in `brand/` at the project root, tracked in git: SVG masters with PNG exports. `brand/README.md` lists which file goes on which background. The stills above were shot before the icon changed, but no still shows the app icon.
 
 ## Fictional data
 

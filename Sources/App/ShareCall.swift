@@ -370,17 +370,13 @@ final class ShareCallRenderer {
 /// it in without their own visibility check.
 struct ShareCallButton: View {
     @ObservedObject private var announcer = AnnouncerPlayer.shared
-
-    @State private var isRendering = false
-    @State private var renderer: ShareCallRenderer?
-    @State private var shareURL: URL?
-    @State private var showShare = false
+    @StateObject private var share = ShareCallController()
 
     var body: some View {
         if announcer.hasShareableBroadcast && !announcer.isPlaying {
-            Button(action: startRender) {
+            Button(action: share.start) {
                 Group {
-                    if isRendering {
+                    if share.isRendering {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text("Preparing…")
@@ -393,29 +389,44 @@ struct ShareCallButton: View {
             }
             .buttonStyle(.bordered)
             .tint(.appTint)
-            .disabled(isRendering)
-            .sheet(isPresented: $showShare) {
-                if let shareURL {
+            .disabled(share.isRendering)
+            .sheet(isPresented: $share.showShare) {
+                if let shareURL = share.shareURL {
                     ShareSheet(items: [shareURL])
                 }
             }
-            .onDisappear { renderer?.cancel() }
+            .onDisappear(perform: share.cancel)
         }
     }
+}
 
-    private func startRender() {
+/// Renders the last broadcast and holds what the share sheet needs. Owned by
+/// a view that outlives the tap: `ShareCallButton`, and the Game Options
+/// menu, whose items are torn down as the menu closes.
+final class ShareCallController: ObservableObject {
+    @Published private(set) var isRendering = false
+    @Published var showShare = false
+    private(set) var shareURL: URL?
+    private var renderer: ShareCallRenderer?
+
+    func start() {
         guard !isRendering else { return }
         isRendering = true
         let renderer = ShareCallRenderer()
         self.renderer = renderer
-        renderer.render(broadcast: announcer.lastBroadcast) { url in
-            isRendering = false
+        renderer.render(broadcast: AnnouncerPlayer.shared.lastBroadcast) { [weak self] url in
+            guard let self else { return }
+            self.isRendering = false
             self.renderer = nil
             if let url {
-                shareURL = url
-                showShare = true
+                self.shareURL = url
+                self.showShare = true
             }
         }
+    }
+
+    func cancel() {
+        renderer?.cancel()
     }
 }
 

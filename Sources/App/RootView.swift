@@ -19,7 +19,8 @@ import UIKit
 /// Format sheet over the demo game, and `newGameSeated` shows New Game with
 /// every seeded demo player already seated (seeded like `newGame`).
 /// `-demoBids` (Debug only; pair with `-uiScreen bidding -demoMidGame`) opens
-/// Place Bids with the first three players in bid order already at 2, 3 and 1.
+/// Place Bids with the first three players in bid order already at 2, 3 and 1;
+/// `-demoBidsAll` also gives the fourth player a zero bid, so every bid is in.
 struct RootView: View {
     private static let uiScreen = WizardKeeperApp.launchArgumentValue(
         "-uiScreen", in: WizardKeeperApp.launchArguments
@@ -61,6 +62,9 @@ struct RootView: View {
     var body: some View {
         NavigationStack {
             rootContent
+                // Home and the iPad score sheet draw their own backgrounds,
+                // so the bar style is also set here (see `NavBarStyle`).
+                .themedNavBar()
         }
         // `.appTint`, not `.feltGreen`: nav-bar chrome sits directly on the
         // page background, and the dark-page themes (Card Table, Walnut)
