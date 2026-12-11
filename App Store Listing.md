@@ -2,7 +2,7 @@
 title: App Store Listing
 created: 2026-12-10
 modified: 2026-12-11
-version: 1.11
+version: 1.15
 author: Claude Sonnet 5.5 (claude-sonnet-5-5)
 tags:
 ---
@@ -19,7 +19,9 @@ Draft copy for review. Character counts were produced by script. Version 1.1 was
 |---|---|---|---|
 | Name | `Wizard Scorekeeper & Announcer` | 30 | 30 |
 | Subtitle | `Scores called by an Aussie` | 26 | 30 |
-| Promotional Text | Real cards, real bids, and an Australian announcer who calls the standings after every round and roasts the whole table by name. Free, offline, no ads. | 151 | 170 |
+| Promotional Text | You play the cards. It keeps the score, and an Australian announcer calls the standings after every round and roasts the whole table by name. Free, offline, no ads. | 164 | 170 |
+
+The promotional text was changed on 2026-12-11, before submission, because "Real cards, real bids" made it sound as if the app has cards in it. Justin picked this version from eight options and entered it himself.
 
 ### Keywords
 
@@ -110,7 +112,9 @@ Name: `Wizard Block & Kommentator` (26 characters), chosen by the owner on 2026-
 |---|---|---|---|
 | Name | `Wizard Block & Kommentator` | 26 | 30 |
 | Subtitle | `Punkteblock mit Aussie-Stimme` | 29 | 30 |
-| Promotional Text | Echte Karten, echte Ansagen und ein australischer Kommentator, der nach jeder Runde den Spielstand durchgibt und den Tisch aufzieht. Auf Englisch. Gratis, offline. | 163 | 170 |
+| Promotional Text | Du spielst die Karten, die App zählt die Punkte. Ein Aussie-Kommentator gibt nach jeder Runde den Stand durch und zieht den Tisch auf. Auf Englisch. Gratis, offline. | 165 | 170 |
+
+Replaced on 2026-12-11, while the app was waiting for review, to match the new English line; the old text ("Echte Karten, echte Ansagen ...") had the same "real cards" problem. Entered through the API on Justin's word and read back identical.
 
 ### Keywords
 
@@ -252,11 +256,11 @@ All audio is pre-recorded and bundled with the app. The app makes no network req
 
 ## Entered in App Store Connect
 
-Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, both descriptions and the English promotional text were entered again on 2026-12-11 and read back identical to this document. The Notes for App Review above went in on 2026-12-11 together with the owner's App Review contact details (Apple refused any change to the notes until the contact details were set), and read back identical. Nothing was submitted for review.
+Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, both descriptions and the English promotional text were entered again on 2026-12-11 and read back identical to this document. The Notes for App Review above went in on 2026-12-11 together with the owner's App Review contact details (Apple refused any change to the notes until the contact details were set), and read back identical. Build 1.0 (1) was uploaded and attached the same day. Justin changed the English promotional text and submitted version 1.0 for review himself on 2026-12-11 at 09:54 Pacific; Apple approved it the same day and released it automatically: the version reads Ready for Distribution, and the product page is https://apps.apple.com/app/id6845878308. The German promotional text was replaced to match after submission, on his word.
 
 | Entered | Not entered yet |
 |---|---|
-| Name and subtitle, both languages | The build |
+| Name and subtitle, both languages | Nothing |
 | Description, keywords, promotional text, both languages | |
 | Support, marketing and privacy policy URLs, both languages | |
 | Categories: Utilities, Entertainment | |
@@ -268,6 +272,7 @@ Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, b
 | Price: free | |
 | Availability: 174 countries and regions, China mainland left out | |
 | Screenshots, both languages: 6 iPhone (6.9-inch slot), 4 iPad (13-inch slot), uploaded 2026-12-11 | |
+| Build 1.0 (1), uploaded and attached 2026-12-11; encryption answered by the build (none used) | |
 
 - Text fields: every one matched this document character for character when read back through the API.
 - Age rating: the live form has 26 questions. Profanity or Crude Humor is Frequent/Intense; every other answer is None or No, including four the worksheet below does not list (dating and relationships, shared location, social media, loot boxes). Apple shows 13+ in 172 countries or regions, 12+ in Vietnam and Korea and on systems earlier than version 26, and a self-rated 12 in Brazil.
@@ -281,9 +286,9 @@ Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, b
 ## Open questions for the owner
 
 1. Names: settled 2026-12-10, `Wizard Scorekeeper & Announcer` and, for Germany, `Wizard Block & Kommentator`. App Store Connect accepted both.
-2. Name at review: App Review can question an app name under Guideline 5.2. The listing carries a non-affiliation line; a fallback name is worth having ready.
+2. Name at review: App Review can question an app name under Guideline 5.2. The listing carries a non-affiliation line. Settled 2026-12-11: version 1.0 passed review with this name.
 3. Subtitles: "Scores called by an Aussie" and "Punkteblock mit Aussie-Stimme". The German one was "Kommentator mit Aussie-Akzent" until the German name took the word "Kommentator"; the lead changed it so the word is not repeated and "Punkteblock" stays in the listing. Say so if you prefer the old one. "Aussie" is informal on purpose.
 4. Category: entered as Utilities primary and Entertainment secondary. It can be reversed to lean into the announcer, any time before submission.
 5. Support address: the site pages publish the same developer address as the Mosaic pages. Confirm it is monitored for this app.
 6. Age rating: done 2026-12-10. It reads 13+ (12+ in Vietnam, Korea and Brazil and on older systems).
-7. A native German speaker should read the German description once before submission.
+7. A native German speaker should read the German description once. Not recorded as done before release; the description can only change with the next version, while the promotional text can change at any time.

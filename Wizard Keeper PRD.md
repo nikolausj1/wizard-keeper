@@ -2,7 +2,7 @@
 title: "Wizard Keeper - Product Requirements Document"
 created: 2026-07-10
 modified: 2026-12-11
-version: 1.10
+version: 1.11
 author: Claude (claude-opus-4-8, claude-fable-5, claude-fable-5-2)
 tags: [prd, ios, wizard, scorekeeper]
 ---
@@ -264,6 +264,8 @@ Verifiable against the running app:
 ## 13. Version 1.0 for the App Store (decisions of 2026-12-10)
 
 This section records what Justin decided on 2026-12-10 for the first public release. Where it conflicts with an earlier section, this section wins. `STATUS.md` tracks progress against it.
+
+**Released 2026-12-11.** Apple approved version 1.0 (build 1) the same day Justin submitted it, and it went live automatically: https://apps.apple.com/app/id6845878308. Next is 1.1, which starts with his decision on how the Custom Name Pack is built.
 
 **Scope**
 - Ship Wizard Keeper alone. Oh Hell Keeper and Trash Talk stay parked (sibling apps from one codebase risk a Guideline 4.3(a) duplicate flag).
