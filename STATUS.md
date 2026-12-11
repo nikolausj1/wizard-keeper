@@ -2,7 +2,7 @@
 title: "STATUS - Wizard Keeper"
 created: 2026-07-24
 modified: 2026-12-11
-version: 7.7
+version: 7.8
 author: Claude Fable 5.2 (claude-fable-5-2)
 tags:
 ---
@@ -23,7 +23,7 @@ Live
 
 **1.0 is live (2026-12-11).** App Store Connect shows version 1.0 with build 1.0 (1) as Ready for Distribution, and the review submission as Complete. Justin submitted it at 09:54 Pacific, and Apple approved it the same day even though it had warned that holiday reviews would be slow. Product page: https://apps.apple.com/app/id6845878308 (free, 13+, English and German, 174 countries and regions with China mainland left out). Checked right after approval, Apple's public lookup did not list the app yet; a new app can take up to a day to show in search. Just before submitting, Justin replaced the English promotional text, because "Real cards, real bids" read as if the app had cards in it; on his word the German text was changed to match after submission.
 
-**Sprint wrap-up (2026-12-11).** Everything from the 1.0 sprint is committed on `main`; the push waits for his word. Two tools that existed only in a temporary folder are now in the repository: `tools/asc.rb`, the App Store Connect API helper the release used for the listing, the screenshots, the signing profile and attaching the build, and `tools/upload_store_screenshots.py`. Both were tested read-only against the live app. The helper reads the key IDs from `ASC_KEY_ID` and `ASC_ISSUER_ID`; the IDs are not in the repository, and not yet in `~/.secrets/api-keys.env` either (see Waiting on Me). The archive that was uploaded is saved in Xcode's Archives folder (`~/Library/Developer/Xcode/Archives/2026-12-11/`), so crash reports from 1.0 can be matched to it. The story of the sprint is in History, at the end of this file.
+**Sprint wrap-up (2026-12-11).** Everything from the 1.0 sprint is committed and pushed to `main`, on his word. The same day, at his request, the Wizard Keeper card on `justinnikolaus.com/apps` moved from Coming soon to On the App Store: it links to the store page and shows the new icon and a cover of the Card Table scoreboard (JustinNikolaus.com commit `5a4dd85`, deployed by Vercel). The `/wizard` landing page still shows the old icon. Two tools that existed only in a temporary folder are now in the repository: `tools/asc.rb`, the App Store Connect API helper the release used for the listing, the screenshots, the signing profile and attaching the build, and `tools/upload_store_screenshots.py`. Both were tested read-only against the live app. The helper reads the key IDs from `ASC_KEY_ID` and `ASC_ISSUER_ID`; the IDs are not in the repository, and not yet in `~/.secrets/api-keys.env` either (see Waiting on Me). The archive that was uploaded is saved in Xcode's Archives folder (`~/Library/Developer/Xcode/Archives/2026-12-11/`), so crash reports from 1.0 can be matched to it. The story of the sprint is in History, at the end of this file.
 
 ## Waiting on Me
 
