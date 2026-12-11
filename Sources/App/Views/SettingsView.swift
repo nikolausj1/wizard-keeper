@@ -65,7 +65,7 @@ private struct SettingsForm: View {
         if announcer.isPlaying {
             announcer.stop()
         } else {
-            announcer.preview(voice: settings.announcerVoiceSelection, style: settings.announcerStyleSelection)
+            announcer.preview(voice: settings.announcerVoiceSelection, extraLines: settings.announcerExtraLines)
         }
     }
 
@@ -148,19 +148,15 @@ private struct SettingsForm: View {
             Section {
                 Toggle("Haptics", isOn: $settings.hapticsEnabled)
                     .listRowBackground(Color.cardSurface)
-                Picker("Appearance", selection: $settings.appearance) {
-                    Text("System").tag(Appearance.system)
-                    Text("Light").tag(Appearance.light)
-                    Text("Dark").tag(Appearance.dark)
-                }
-                .listRowBackground(Color.cardSurface)
-                Picker("Theme", selection: $settings.appThemeSelection) {
-                    ForEach(AppTheme.allCases) { theme in
-                        Text(theme.displayName).tag(theme)
+                // One choice of two looks, Card Table (the default) or
+                // Dark: see `AppLook`.
+                Picker("Theme", selection: $settings.look) {
+                    ForEach(AppLook.allCases) { look in
+                        Text(look.displayName).tag(look)
                     }
                 }
-                .onChange(of: settings.appThemeSelection) { _, newValue in
-                    ThemeManager.shared.theme = newValue
+                .onChange(of: settings.look) { _, newValue in
+                    ThemeManager.shared.theme = newValue.theme
                     modelContext.saveNow()
                 }
                 .listRowBackground(Color.cardSurface)
@@ -168,22 +164,21 @@ private struct SettingsForm: View {
                 Text("Feel")
                     .foregroundStyle(Color.paperSecondary)
             } footer: {
-                Text("Theme and Appearance combine: pick a color theme, then light or dark within it.")
+                Text("Dark is easier on the eyes and the battery on a long night.")
                     .foregroundStyle(Color.paperSecondary)
             }
 
             Section {
                 // Voice picker removed 2026-07-12: Jessica retired (single
                 // voice = no choice to offer). Charlie is the announcer.
-                Picker("Style", selection: $settings.announcerStyleSelection) {
-                    // The third tier is offered only where the target
-                    // ships a pack for it (see `AnnouncerTopTier`).
-                    ForEach(AnnouncerStyle.allCases.filter { $0 != .spicy || AppGame.config.allowsSpicyTier }) { style in
-                        Text(style.displayName).tag(style)
-                    }
+                // The switch adds the bundled pack's extra lines to the one
+                // pool; hidden where no pack (or no extra line) is bundled.
+                if let topTier = AnnouncerTopTier.bundled, AnnouncerPlayer.packHasExtraLines {
+                    Toggle(topTier.displayName, isOn: $settings.announcerExtraLines)
+                        .onChange(of: settings.announcerExtraLines) { _, _ in modelContext.saveNow() }
+                        .accessibilityIdentifier("announcerCheekyToggle")
+                        .listRowBackground(Color.cardSurface)
                 }
-                .onChange(of: settings.announcerStyleSelection) { _, _ in modelContext.saveNow() }
-                .listRowBackground(Color.cardSurface)
                 Button(action: togglePreview) {
                     Label(
                         announcer.isPlaying ? String(localized: "Stop") : String(localized: "Preview Voice"),
@@ -203,7 +198,7 @@ private struct SettingsForm: View {
                             .foregroundStyle(Color.paperSecondary)
                             .accessibilityIdentifier("announcerEnglishNote")
                     }
-                    if let topTier = AnnouncerTopTier.bundled {
+                    if let topTier = AnnouncerTopTier.bundled, AnnouncerPlayer.packHasExtraLines {
                         Text(topTier.settingsFootnote)
                             .foregroundStyle(Color.paperSecondary)
                     }

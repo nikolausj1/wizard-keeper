@@ -4,67 +4,239 @@
  ],
  "styles": {
   "1": {
-   "leadChange": 5,
-   "nosedive": 5,
-   "everybodyHit": 5,
-   "carnage": 5,
-   "tightRace": 5,
-   "kickoff": 5,
-   "chasing": 5,
-   "trailing": 5,
-   "leading": 5,
-   "reigningChamp": 5,
-   "freshGame": 5,
-   "perfect": 5,
-   "hotStreak": 5,
-   "coldStreak": 5,
-   "bigRound": 5,
-   "zeroSpecialist": 5,
-   "boldestBidder": 5,
-   "winner": 5,
-   "lastPlace": 5
+   "leadChange": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "nosedive": [
+    1,
+    2
+   ],
+   "everybodyHit": [
+    0,
+    1,
+    2,
+    4
+   ],
+   "carnage": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "tightRace": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "kickoff": [
+    0,
+    1,
+    3
+   ],
+   "chasing": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "trailing": [
+    0,
+    1,
+    3,
+    4
+   ],
+   "leading": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "reigningChamp": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "freshGame": [
+    0,
+    1,
+    4
+   ],
+   "perfect": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "hotStreak": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "coldStreak": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "bigRound": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "zeroSpecialist": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "boldestBidder": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "winner": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "lastPlace": [
+    0,
+    1,
+    2,
+    4
+   ]
   },
   "2": {
-   "leadChange": 5,
-   "nosedive": 5,
-   "everybodyHit": 5,
-   "carnage": 5,
-   "tightRace": 5,
-   "kickoff": 5,
-   "chasing": 5,
-   "trailing": 5,
-   "leading": 5,
-   "reigningChamp": 5,
-   "freshGame": 5,
-   "perfect": 5,
-   "hotStreak": 5,
-   "coldStreak": 5,
-   "bigRound": 5,
-   "zeroSpecialist": 5,
-   "boldestBidder": 5,
-   "winner": 5,
-   "lastPlace": 5
-  },
-  "3": {
-   "leadChange": 5,
-   "nosedive": 5,
-   "everybodyHit": 5,
-   "carnage": 5,
-   "tightRace": 5,
-   "kickoff": 5,
-   "chasing": 5,
-   "trailing": 5,
-   "leading": 5,
-   "reigningChamp": 5,
-   "freshGame": 5,
-   "perfect": 5,
-   "hotStreak": 5,
-   "coldStreak": 5,
-   "bigRound": 5,
-   "zeroSpecialist": 5,
-   "boldestBidder": 5,
-   "winner": 5,
-   "lastPlace": 5
+   "leadChange": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "nosedive": [
+    0,
+    1,
+    2,
+    4
+   ],
+   "everybodyHit": [
+    0,
+    2,
+    3
+   ],
+   "carnage": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "tightRace": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "kickoff": [
+    0,
+    1,
+    3
+   ],
+   "chasing": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "trailing": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "leading": [
+    0,
+    2,
+    3,
+    4
+   ],
+   "reigningChamp": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "freshGame": [
+    2,
+    3,
+    4
+   ],
+   "perfect": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "hotStreak": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "coldStreak": [
+    0,
+    1,
+    4
+   ],
+   "bigRound": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "zeroSpecialist": [
+    1,
+    2,
+    4
+   ],
+   "boldestBidder": [
+    0,
+    1,
+    3
+   ],
+   "winner": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "lastPlace": [
+    2,
+    3,
+    4
+   ]
   }
  },
  "names": [
@@ -1148,58 +1320,154 @@
  ],
  "leadins": {
   "1": {
-   "leaderTotal": 3,
-   "leadGrew": 3,
-   "leadShrank": 3,
-   "leadNew": 3,
-   "chase": 3,
-   "bottomDeeper": 3,
-   "bottomClimb": 3,
-   "bigRound": 3,
-   "nosedive": 3,
-   "tiedAt": 3,
-   "mover": 3,
-   "winnerBy": 3,
-   "leadStatic": 3,
-   "bottomStatic": 3,
-   "earlyGame": 3,
-   "lateGame": 3
+   "leaderTotal": [
+    0,
+    1,
+    2
+   ],
+   "leadGrew": [
+    0,
+    1,
+    2
+   ],
+   "leadShrank": [
+    0,
+    1,
+    2
+   ],
+   "leadNew": [
+    0,
+    1,
+    2
+   ],
+   "chase": [
+    0,
+    1,
+    2
+   ],
+   "bottomDeeper": [
+    0,
+    1,
+    2
+   ],
+   "bottomClimb": [
+    0,
+    1,
+    2
+   ],
+   "bigRound": [
+    0,
+    1,
+    2
+   ],
+   "nosedive": [
+    0,
+    2
+   ],
+   "tiedAt": [
+    0,
+    1,
+    2
+   ],
+   "mover": [
+    0,
+    1,
+    2
+   ],
+   "winnerBy": [
+    0,
+    1,
+    2
+   ],
+   "leadStatic": [
+    0,
+    1,
+    2
+   ],
+   "bottomStatic": [
+    0,
+    2
+   ],
+   "earlyGame": [
+    0,
+    1,
+    2
+   ],
+   "lateGame": [
+    0,
+    1,
+    2
+   ]
   },
   "2": {
-   "leaderTotal": 3,
-   "leadGrew": 3,
-   "leadShrank": 3,
-   "leadNew": 3,
-   "chase": 3,
-   "bottomDeeper": 3,
-   "bottomClimb": 3,
-   "bigRound": 3,
-   "nosedive": 3,
-   "tiedAt": 3,
-   "mover": 3,
-   "winnerBy": 3,
-   "leadStatic": 3,
-   "bottomStatic": 3,
-   "earlyGame": 3,
-   "lateGame": 3
-  },
-  "3": {
-   "leaderTotal": 3,
-   "leadGrew": 3,
-   "leadShrank": 3,
-   "leadNew": 3,
-   "chase": 3,
-   "bottomDeeper": 3,
-   "bottomClimb": 3,
-   "bigRound": 3,
-   "nosedive": 3,
-   "tiedAt": 3,
-   "mover": 3,
-   "winnerBy": 3,
-   "leadStatic": 3,
-   "bottomStatic": 3,
-   "earlyGame": 3,
-   "lateGame": 3
+   "leaderTotal": [
+    0,
+    1,
+    2
+   ],
+   "leadGrew": [
+    0,
+    1,
+    2
+   ],
+   "leadShrank": [
+    0,
+    1,
+    2
+   ],
+   "leadNew": [
+    0,
+    1
+   ],
+   "chase": [
+    0,
+    2
+   ],
+   "bottomDeeper": [
+    0
+   ],
+   "bottomClimb": [
+    0
+   ],
+   "bigRound": [
+    0,
+    1,
+    2
+   ],
+   "nosedive": [
+    1
+   ],
+   "tiedAt": [
+    0
+   ],
+   "mover": [
+    0,
+    1,
+    2
+   ],
+   "winnerBy": [
+    0,
+    2
+   ],
+   "leadStatic": [
+    0,
+    1,
+    2
+   ],
+   "bottomStatic": [
+    1,
+    2
+   ],
+   "earlyGame": [
+    0,
+    1,
+    2
+   ],
+   "lateGame": [
+    0,
+    1,
+    2
+   ]
   }
  }
 }

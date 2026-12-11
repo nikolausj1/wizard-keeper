@@ -25,21 +25,16 @@ struct RootView: View {
         "-uiScreen", in: WizardKeeperApp.launchArguments
     )
 
-    /// Sim-verify hook: `-uiTheme parchment|cardTable|walnut` forces a
-    /// color theme for screenshots, overriding the persisted setting —
-    /// same spirit as `-uiScreen`.
-    private static let uiTheme: AppTheme? = {
-        switch WizardKeeperApp.launchArgumentValue("-uiTheme", in: WizardKeeperApp.launchArguments) {
-        case "parchment": .parchment
-        case "cardTable": .cardTable
-        case "walnut": .walnut
-        default: nil
-        }
-    }()
+    /// Sim-verify hook: `-uiLook cardTable|dark` forces a look for
+    /// screenshots, overriding the persisted setting, in the same spirit
+    /// as `-uiScreen`. Debug only: launch arguments are empty in Release.
+    private static let uiLook: AppLook? = WizardKeeperApp
+        .launchArgumentValue("-uiLook", in: WizardKeeperApp.launchArguments)
+        .flatMap(AppLook.init(rawValue:))
 
     // Singleton `AppSettings` record — see `AppSettings.fetchOrCreate`. A
     // plain `@Query` (no predicate needed) is enough to observe it live so
-    // toggling "Appearance" in `SettingsView` recolors the whole app
+    // changing "Theme" in `SettingsView` recolors the whole app
     // immediately.
     @Query private var settingsRecords: [AppSettings]
 
@@ -57,12 +52,10 @@ struct RootView: View {
 
     @State private var showStoreRecoveryAlert = WizardKeeperApp.didRecoverFromStoreFailure
 
-    private var preferredColorScheme: ColorScheme? {
-        switch settingsRecords.first?.appearance ?? .system {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
+    /// The look in force: the screenshot override, else the saved choice,
+    /// else Card Table (no settings record yet on a first launch).
+    private var look: AppLook {
+        Self.uiLook ?? settingsRecords.first?.look ?? .cardTable
     }
 
     var body: some View {
@@ -78,7 +71,9 @@ struct RootView: View {
         // Dark-page themes force white nav-bar titles (see
         // `ThemePalette.navBarScheme`); Parchment passes nil = system.
         .toolbarColorScheme(themeManager.theme.palette.navBarScheme, for: .navigationBar)
-        .preferredColorScheme(preferredColorScheme)
+        // Always explicit: a look fixes its own light/dark scheme (see
+        // `AppLook`), so the phone's appearance setting is not followed.
+        .preferredColorScheme(look.colorScheme)
         .alert("Saved games could not be opened", isPresented: $showStoreRecoveryAlert) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -86,24 +81,19 @@ struct RootView: View {
         }
         .onAppear(perform: fireAnnouncerTestIfNeeded)
         .onAppear(perform: fireRecapDumpIfNeeded)
-        .onAppear(perform: loadPersistedTheme)
-        .onChange(of: settingsRecords.first?.appTheme) { _, _ in loadPersistedTheme() }
+        .onAppear(perform: firePoolDumpIfNeeded)
+        .onAppear(perform: applyLook)
+        .onChange(of: look) { _, _ in applyLook() }
     }
 
-    /// Loads `AppSettings.appTheme` into `ThemeManager.shared` — called on
-    /// appear (in case the settings record already exists) and again
-    /// whenever the persisted value changes (in case the `@Query` hadn't
-    /// loaded it yet on first appear, or it changed some other way).
-    /// `SettingsView`'s Theme picker also writes `ThemeManager.shared
-    /// .theme` directly on selection, so this is mainly what seeds the
-    /// theme at launch.
-    private func loadPersistedTheme() {
-        if let override = Self.uiTheme {
-            themeManager.theme = override
-            return
-        }
-        guard let raw = settingsRecords.first?.appTheme, let theme = AppTheme(rawValue: raw) else { return }
-        themeManager.theme = theme
+    /// Loads the look's palette into `ThemeManager.shared`: on appear (in
+    /// case the settings record already exists) and again whenever the
+    /// look changes (in case the `@Query` hadn't loaded it yet on first
+    /// appear, or it changed some other way). `SettingsView`'s Theme picker
+    /// and the scoreboard's toggle also write `ThemeManager.shared.theme`
+    /// directly, so this is mainly what seeds the palette at launch.
+    private func applyLook() {
+        themeManager.theme = look.theme
     }
 
     /// Verification hook for the announcer feature: `-announcerTest`
@@ -120,13 +110,12 @@ struct RootView: View {
     /// punchline slot.
     private func fireAnnouncerTestIfNeeded() {
         guard WizardKeeperApp.launchArguments.contains("-announcerTest") else { return }
-        // `-announcerStyle 1|2|3` picks the tier (default Cheeky) and
-        // `-announcerNames "A,B,C"` the table (default Emma,Oscar), so a
-        // run can prove the third tier resolves and that accented names
-        // ("Jürgen", "Zoë") find their clips.
+        // `-announcerCheeky` plays with the extra lines switched on (off
+        // otherwise) and `-announcerNames "A,B,C"` sets the table (default
+        // Emma,Oscar), so a run can prove the pack resolves and that
+        // accented names ("Jürgen", "Zoë") find their clips.
         let arguments = WizardKeeperApp.launchArguments
-        let style = WizardKeeperApp.launchArgumentValue("-announcerStyle", in: arguments)
-            .flatMap { Int($0) }.flatMap { AnnouncerStyle(rawValue: $0) } ?? .fun
+        let extraLines = arguments.contains("-announcerCheeky")
         let names = (WizardKeeperApp.launchArgumentValue("-announcerNames", in: arguments) ?? "Emma,Oscar")
             .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -163,10 +152,21 @@ struct RootView: View {
                 ),
             ]
             let segments = AnnouncerPlayer.shared.announceRoundUpdate(
-                roundNumber: 3, standings: standings, insights: insights, voice: .charlie, style: style
+                roundNumber: 3, standings: standings, insights: insights, voice: .charlie, extraLines: extraLines
             )
             print("announcer test fired, segments: \(segments)")
         }
+    }
+
+    /// Verification hook for the announcer's line pool: `-announcerPoolDump`
+    /// prints one `POOLDUMP` line per tail kind and lead-in kind (base,
+    /// extra and missing-clip counts), then totals, to the console right
+    /// after launch. Debug builds only.
+    private func firePoolDumpIfNeeded() {
+        #if DEBUG
+        guard WizardKeeperApp.launchArguments.contains("-announcerPoolDump") else { return }
+        AnnouncerPlayer.shared.printPoolDump(voice: .charlie)
+        #endif
     }
 
     /// Sim-verify hook for the recap-card chart: `-recapDump` (pair with

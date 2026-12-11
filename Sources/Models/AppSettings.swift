@@ -43,7 +43,10 @@ final class AppSettings {
     /// Backing storage for `appearance`.
     private var appearanceRaw: String
 
-    /// The app's display appearance preference.
+    /// The app's display appearance preference. Since the two-look change
+    /// (2026-12-10) only `.dark` is distinguished: it selects the Dark look,
+    /// and `.system` or `.light` select Card Table. Read and written through
+    /// `AppSettings.look` in the App layer (`Sources/App/Theme.swift`).
     var appearance: Appearance {
         get { Appearance(rawValue: appearanceRaw) ?? .system }
         set { appearanceRaw = newValue.rawValue }
@@ -56,9 +59,11 @@ final class AppSettings {
     /// maps this raw string through that enum.
     var announcerVoiceRaw: String = "charlie"
 
-    /// Backing storage for the announcer's selected commentary intensity —
-    /// raw `AnnouncerStyle.rawValue` (1...5). See `AnnouncerStyle` in the
-    /// App layer for the mapping; styles 4-5 are adults-only.
+    /// Backing storage for the announcer's "Cheeky" switch (extra lines in
+    /// the pool). The name is historical: it used to hold a three-way style.
+    /// Now 3 or more means the switch is on, 1 or 2 off (new installs get 2 =
+    /// off). Read and written only through `announcerExtraLines` in the App
+    /// layer; do not rename or retype it (a store migration crashed once).
     var announcerStyle: Int = 1
 
     /// Backing storage for the selected color theme — raw `AppTheme
@@ -67,7 +72,8 @@ final class AppSettings {
     /// so this Models-layer file stays UI-free; App-layer code maps this
     /// raw value through that enum. Additive field — defaults to 1
     /// (Parchment) so existing stores migrate to the current look
-    /// unchanged.
+    /// unchanged. NO LONGER READ since the two-look change (2026-12-10,
+    /// see `AppLook`): kept only so the stored schema stays the same.
     var appTheme: Int = 1
 
     /// Default for the Oh Hell house option: a missed bid still scores 1

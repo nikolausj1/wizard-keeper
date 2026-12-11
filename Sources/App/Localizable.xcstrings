@@ -1978,17 +1978,6 @@
         }
       }
     },
-    "Appearance": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erscheinungsbild"
-          }
-        }
-      }
-    },
     "Avg Score": {
       "extractionState": "manual",
       "localizations": {
@@ -2184,6 +2173,17 @@
         }
       }
     },
+    "Cheeky adds the ruder lines. Expect mild language.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frech schaltet die derberen Sprüche dazu und nimmt kein Blatt vor den Mund."
+          }
+        }
+      }
+    },
     "Choose how many cards each player gets at the top.": {
       "extractionState": "manual",
       "localizations": {
@@ -2191,17 +2191,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lege fest, wie viele Karten es pro Spieler in der größten Runde gibt."
-          }
-        }
-      }
-    },
-    "Classic": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klassisch"
           }
         }
       }
@@ -2290,6 +2279,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dunkel"
+          }
+        }
+      }
+    },
+    "Dark is easier on the eyes and the battery on a long night.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dunkel schont an langen Abenden Augen und Akku."
           }
         }
       }
@@ -3049,13 +3049,13 @@
         }
       }
     },
-    "Hear the Call": {
+    "Hear the Final Word": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schlusskommentar hören"
+            "value": "Schlusswort hören"
           }
         }
       }
@@ -3388,17 +3388,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los geht’s"
-          }
-        }
-      }
-    },
-    "Light": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hell"
           }
         }
       }
@@ -4026,28 +4015,6 @@
         }
       }
     },
-    "Savage": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gnadenlos"
-          }
-        }
-      }
-    },
-    "Savage roasts harder and uses mild language.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gnadenlos teilt härter aus und nimmt kein Blatt vor den Mund."
-          }
-        }
-      }
-    },
     "Save": {
       "extractionState": "manual",
       "localizations": {
@@ -4378,46 +4345,24 @@
         }
       }
     },
-    "Style": {
+    "Switch to Card Table theme": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stil"
+            "value": "Zum Farbschema Kartentisch wechseln"
           }
         }
       }
     },
-    "Switch to dark mode": {
+    "Switch to Dark theme": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum dunklen Modus wechseln"
-          }
-        }
-      }
-    },
-    "Switch to light mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum hellen Modus wechseln"
-          }
-        }
-      }
-    },
-    "System": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "System"
+            "value": "Zum Farbschema Dunkel wechseln"
           }
         }
       }
@@ -4525,17 +4470,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Farbschema"
-          }
-        }
-      }
-    },
-    "Theme and Appearance combine: pick a color theme, then light or dark within it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Farbschema und Erscheinungsbild lassen sich kombinieren: Wähle ein Farbschema und dann hell oder dunkel."
           }
         }
       }

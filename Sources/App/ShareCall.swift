@@ -36,14 +36,34 @@ final class ShareCallRenderer {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "Wizard Keeper"
 
     /// basename (no ".mp3") -> spoken text, loaded once from the bundled
-    /// `Announcer/captions.json`. Same dual-layout fallback as
-    /// `AnnouncerPlayer.loadManifest` (folder reference vs. flattened group).
+    /// `Announcer/captions.json` (styles 1 and 2, shared by every target),
+    /// with the bucket-3 captions overlaid from whichever pack this
+    /// target bundles. Bucket 3 has two audio packs that share file names
+    /// (Savage 13+, Spicy 18+), so each keeps its text beside its own audio
+    /// and the 18+ text never ships outside TrashTalkKeeper. The shared file
+    /// keeps the dual-layout fallback of `AnnouncerPlayer.loadManifest`
+    /// (folder reference vs. flattened group); the pack files are looked up
+    /// only inside their own folder, as `AnnouncerPlayer.resolvedURL` does
+    /// for their clips, because a flattened lookup could hand back another
+    /// pack's file.
     private static let captions: [String: String] = {
-        let url = Bundle.main.url(forResource: "captions", withExtension: "json", subdirectory: "Announcer")
-            ?? Bundle.main.url(forResource: "captions", withExtension: "json")
-        guard let url, let data = try? Data(contentsOf: url),
-              let dict = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
-        return dict
+        func decode(_ url: URL?) -> [String: String]? {
+            guard let url, let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode([String: String].self, from: data)
+        }
+        var merged = decode(
+            Bundle.main.url(forResource: "captions", withExtension: "json", subdirectory: "Announcer")
+                ?? Bundle.main.url(forResource: "captions", withExtension: "json")
+        ) ?? [:]
+        // Same pack order as `resolvedURL` (Savage first): if both were ever
+        // bundled, the caption comes from the pack whose audio would play.
+        for pack in ["AnnouncerSavage", "AnnouncerSpicy"] {
+            if let overlay = decode(Bundle.main.url(forResource: "captions", withExtension: "json", subdirectory: pack)) {
+                merged.merge(overlay) { _, new in new }
+                break
+            }
+        }
+        return merged
     }()
 
     // Cancellation is advisory: `cancel()` flips the flag, and the render

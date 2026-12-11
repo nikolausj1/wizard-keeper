@@ -5,8 +5,8 @@ import UIKit
 /// Screen E: final standings once `game.status == .completed`. A hero card
 /// pairs the winner's name (star, exclamation mark and a spring scale-in:
 /// the celebration stays) with the winning score and the margin over the
-/// runner-up. The "Hear the Call" hero button sits right under it, then
-/// the standings and the Game Story. "Rematch" seats the same participants in a
+/// runner-up. Then the standings, the "Hear the Final Word" hero button,
+/// and the Game Story. "Rematch" seats the same participants in a
 /// fresh game; "Done" pops back to Home.
 struct FinalResultsView: View {
     @Bindable var game: Game
@@ -21,7 +21,7 @@ struct FinalResultsView: View {
     @State private var hapticsEnabled = true
     @State private var recapImage: UIImage?
 
-    /// Drives the "Hear the Call" hero's Play/Stop state.
+    /// Drives the "Hear the Final Word" hero's Play/Stop state.
     @ObservedObject private var announcer = AnnouncerPlayer.shared
 
     // Dynamic Type: sizes below are `@ScaledMetric`-driven rather than
@@ -118,7 +118,7 @@ struct FinalResultsView: View {
     /// round-of-the-game, position fallbacks) computed from every completed
     /// round of this now-finished game — see `Game.gameStoryInsights`.
     /// Feeds both the on-screen "Game Story" section and the "Hear the
-    /// Call" wrap-up broadcast.
+    /// Final Word" wrap-up broadcast.
     private var gameStory: [GameInsights.Insight] {
         game.gameStoryInsights
     }
@@ -131,11 +131,20 @@ struct FinalResultsView: View {
                     // nav titles draw in UIKit's label color and go
                     // illegible on the dark-page themes.
                     ScreenHeader(eyebrow: nil, title: String(localized: "Final Results"))
-                    VStack(spacing: 10) {
-                        heroCard
-                        // Directly under the winner so the signature
-                        // feature is on screen without scrolling, at any
-                        // table size.
+                    heroCard
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionHeader(String(localized: "Final Standings"), trailing: String(localized: "Points"))
+                        standingsCard
+                    }
+
+                    // Between the standings and the Game Story (Justin's
+                    // screen review, 2026-12-10): the table reads who won
+                    // and by how much first, then hears the wrap-up.
+                    // Skipped outright when there is no winner to call, so
+                    // an empty stack never adds a second 18 pt gap.
+                    if firstWinnerName != nil {
+                      VStack(spacing: 10) {
                         hearTheCallButton
                         // "Share the Call": exports the wrap-up broadcast
                         // as a vertical MP4 once it's been played.
@@ -144,11 +153,7 @@ struct FinalResultsView: View {
                         // is playing.
                         ShareCallButton()
                             .frame(maxWidth: .infinity)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionHeader(String(localized: "Final Standings"), trailing: String(localized: "Points"))
-                        standingsCard
+                      }
                     }
 
                     if !gameStory.isEmpty {
@@ -403,7 +408,7 @@ struct FinalResultsView: View {
         .warmCardShadow()
     }
 
-    /// "Hear the Call": plays (or stops) the game wrap-up broadcast (winner
+    /// "Hear the Final Word": plays (or stops) the game wrap-up broadcast (winner
     /// callout, up to 2 of `gameStory`'s narrative beats, and, on the
     /// roasting styles, a last-place send-off) via
     /// `AnnouncerPlayer.announceGameWrap`. Same brass hero treatment as the
@@ -414,7 +419,7 @@ struct FinalResultsView: View {
         if let firstWinnerName {
             AnnounceHeroButton(
                 isPlaying: announcer.isPlaying,
-                idleTitleOverride: String(localized: "Hear the Call")
+                idleTitleOverride: String(localized: "Hear the Final Word")
             ) {
                 if announcer.isPlaying {
                     announcer.stop()
@@ -426,7 +431,7 @@ struct FinalResultsView: View {
                     lastPlaceName: lastPlaceName,
                     insights: gameStory,
                     voice: settings?.announcerVoiceSelection ?? .charlie,
-                    style: settings?.announcerStyleSelection ?? .classic
+                    extraLines: settings?.announcerExtraLines ?? false
                 )
             }
             .accessibilityIdentifier("hearTheCall")

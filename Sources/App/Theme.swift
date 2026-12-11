@@ -181,6 +181,36 @@ enum AppTheme: Int, CaseIterable, Identifiable {
     }
 }
 
+/// The two looks the app offers (Justin's screen review, 2026-12-10): Card
+/// Table, the green felt, is the default, and Dark is the only other
+/// choice. A look fixes BOTH the palette and the light/dark scheme, so the
+/// app no longer follows the phone's own appearance setting:
+///   - `.cardTable` is `AppTheme.cardTable` drawn in its light scheme.
+///   - `.dark` is `AppTheme.parchment` drawn in its dark scheme (the warm
+///     near-black the dark-mode screenshots showed).
+/// Persisted through `AppSettings.appearance` (`.dark` means Dark, anything
+/// else means Card Table), so no stored property was added or removed and
+/// existing stores open unchanged. `AppSettings.appTheme` is still stored
+/// but no longer read. Parchment's light scheme and Walnut are retired from
+/// the interface; their palettes stay in `ThemePalette`.
+enum AppLook: String, CaseIterable, Identifiable {
+    case cardTable
+    case dark
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .cardTable: return String(localized: "Card Table")
+        case .dark: return String(localized: "Dark")
+        }
+    }
+
+    var theme: AppTheme { self == .dark ? .parchment : .cardTable }
+
+    var colorScheme: ColorScheme { self == .dark ? .dark : .light }
+}
+
 /// Live-observed holder for the app's active `AppTheme`. The `Color`
 /// statics below (`.paperBase`, `.feltGreen`, `.terracotta`, `.brassGold`,
 /// `.espressoInk`, `.warmDisabled`) read `ThemeManager.shared.theme
@@ -192,7 +222,7 @@ enum AppTheme: Int, CaseIterable, Identifiable {
 final class ThemeManager: ObservableObject {
     static let shared = ThemeManager()
 
-    @Published var theme: AppTheme = .parchment
+    @Published var theme: AppTheme = AppLook.cardTable.theme
 
     private init() {}
 }
@@ -222,15 +252,15 @@ extension Color {
     static var paperSecondary: Color { espressoInk.opacity(0.72) }
 }
 
-/// Convenience enum accessor over `AppSettings.appTheme`'s raw storage —
-/// mirrors `AnnouncerVoice`/`AnnouncerStyle`'s accessor pattern in
-/// `Announcer.swift`. Defined here (App layer) rather than in
-/// `Models/AppSettings.swift` so the Models layer never has to import an
-/// App-layer enum.
+/// The selected `AppLook`, read from and written to `AppSettings
+/// .appearance`: `.dark` is Dark, and `.system` or `.light` (every store
+/// from before the two-look change, unless it was set to dark) is Card
+/// Table. Defined here (App layer) rather than in `Models/AppSettings.swift`
+/// so the Models layer never has to import an App-layer enum.
 extension AppSettings {
-    var appThemeSelection: AppTheme {
-        get { AppTheme(rawValue: appTheme) ?? .parchment }
-        set { appTheme = newValue.rawValue }
+    var look: AppLook {
+        get { appearance == .dark ? .dark : .cardTable }
+        set { appearance = newValue == .dark ? .dark : .light }
     }
 }
 
@@ -283,11 +313,10 @@ extension View {
     }
 }
 
-/// Quick light/dark toggle for the scoreboard toolbar — dark mode saves
+/// Quick Card Table / Dark toggle for the scoreboard toolbar: Dark saves
 /// battery on OLED phones during long game nights. Writes through to the
-/// persisted `AppSettings.appearance` (which `RootView` applies globally),
-/// so the choice sticks and the Settings picker stays in sync. From
-/// `.system` it jumps to the opposite of the current effective scheme.
+/// persisted `AppSettings.look` (which `RootView` applies globally), so the
+/// choice sticks and the Settings picker stays in sync.
 /// Ink for icons and labels that sit on the navigation bar's glass capsule.
 /// On the dark-page themes (Card Table, Walnut) in LIGHT mode that capsule
 /// renders pale (about #8AB49F / #AB9D8D), so the usual brass tint or cream
@@ -332,13 +361,17 @@ struct AppearanceToggleButton: View {
                 .toolbarInk()
         }
         .accessibilityLabel(colorScheme == .dark
-            ? String(localized: "Switch to light mode")
-            : String(localized: "Switch to dark mode"))
+            ? String(localized: "Switch to Card Table theme")
+            : String(localized: "Switch to Dark theme"))
     }
 
     private func toggle() {
         guard let settings = try? AppSettings.fetchOrCreate(in: modelContext) else { return }
-        settings.appearance = colorScheme == .dark ? .light : .dark
+        let next: AppLook = colorScheme == .dark ? .cardTable : .dark
+        settings.look = next
+        // Same transaction as the scheme change, so no frame is drawn with
+        // one look's palette in the other look's scheme.
+        ThemeManager.shared.theme = next.theme
         modelContext.saveNow()
     }
 }
@@ -496,7 +529,8 @@ struct AnnounceHeroButton: View {
     /// broadcast recaps what just happened). Pass 0 before any round has
     /// been completed; the label then drops the number (pregame call).
     var roundNumber: Int = 0
-    /// Replaces the idle label outright (Final Results' "Hear the Call").
+    /// Replaces the idle label outright (Final Results' "Hear the Final
+    /// Word").
     var idleTitleOverride: String? = nil
     var action: () -> Void
 

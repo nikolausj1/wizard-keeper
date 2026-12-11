@@ -2,7 +2,7 @@
 title: "Wizard Keeper - Product Requirements Document"
 created: 2026-07-10
 modified: 2026-12-10
-version: 1.3
+version: 1.9
 author: Claude (claude-opus-4-8, claude-fable-5, claude-fable-5-2)
 tags: [prd, ios, wizard, scorekeeper]
 ---
@@ -151,7 +151,7 @@ Round entry is a focused two-step flow that lives on top of the scoreboard (Scre
   - **Trick-total check** (warn when tricks entered ≠ cards dealt) — default **ON**.
   - **Show dealer rotation** (highlight whose deal it is) — default **OFF**.
   - **Default game length** — full (60 ÷ players) or a custom quick-game cap.
-- **Feel:** haptics on/off (default on); appearance (system/light/dark).
+- **Feel:** haptics on/off (default on); theme: Card Table (the default) or Dark. Decided in the screen review of 2026-12-10: the Parchment and Walnut themes and the system/light/dark appearance choice are retired, and the app does not follow the phone's own dark mode.
 - **About:** version, credit line.
 - **Behavior:** rule settings are **snapshotted into each game at creation**, so changing a setting never rewrites an in-progress or past game.
 
@@ -269,14 +269,14 @@ This section records what Justin decided on 2026-12-10 for the first public rele
 - Ship Wizard Keeper alone. Oh Hell Keeper and Trash Talk stay parked (sibling apps from one codebase risk a Guideline 4.3(a) duplicate flag).
 - Free, no in-app purchase in 1.0. The paid Custom Name Pack is planned for 1.1.
 - English and German interface and store listing. The announcer speaks English in both.
-- Listing name contains the word "scorekeeper"; the home-screen name stays Wizard Keeper. Justin decided to keep the name (2026-12-10); the listing and site carry a non-affiliation line.
+- Listing name: "Wizard Scorekeeper & Announcer" (Justin, 2026-12-10; "Wizard Scorekeeper" alone was already in use), and "Wizard Block & Kommentator" in the German store. The home-screen name stays Wizard Keeper. Justin decided to keep the name (2026-12-10); the listing and site carry a non-affiliation line.
 - Privacy and support pages live under `justinnikolaus.com/wizard`.
 
 **Age rating: 13+**
 - The announcer is the reason the app exists in the store, so it is allowed to be funny at the players' expense. Apple files insult humor under Profanity or Crude Humor, and frequent use is 13+.
-- Three styles, chosen in Settings: Classic (straight play-by-play), Cheeky (dry Australian banter, no swearing, the default for new installs), Savage (harder roasts with mild language: bloody, bugger, arse, bastard, crap, piss).
+- One commentary, no styles (Justin, 2026-12-10, after listening to every line). He cut 77 of the 429 lines; the 352 left form one pool. 332 always play: the former Classic and Cheeky lines plus the Savage lines whose strongest words are bloody, bugger, sod, backside, damn or hell. A **Cheeky** switch in Settings > Announcer, off for new installs, adds the other 20 Savage lines (arse, bastard, piss, crap, finger out) to the same pool. Clip file names did not change; a cut line leaves a gap in the numbering. The declared rating is unchanged at 13+, because those 20 lines are in the app whether or not the switch is on.
 - The two hard expletives stay out of this app. They exist only in the 18+ Spicy pack, which only the Trash Talk target bundles. `tools/check_clean_bundle.sh <app> 13plus` guards this before any upload.
-- Line rules for every style: no names or numbers inside a punchline, ten words or fewer, never about age, looks or intelligence.
+- Line rules for every line: no names or numbers inside a punchline, ten words or fewer, never about age, looks or intelligence.
 - The announcer only speaks when the commentary button is tapped. A player whose first name has no recorded clip is called without a name.
 
 **Screens (from the design review of 2026-12-10)**
@@ -284,7 +284,7 @@ This section records what Justin decided on 2026-12-10 for the first public rele
 - Place Bids: a progress panel, the status line under each name, and an unanswered bid shown as a dimmed 0 that can be tapped to record zero. The same tap works when entering tricks and editing a round.
 - Game Format: one sheet shows the top hand and both endings (stop at the top, or count back down to one card) with the hands left for each, and a preview of the coming deals.
 - New Game: numbered seating order, Add Player in its own card, and a Game Format row. This replaces the Quick Game toggle of section 6.
-- Final Results: the winner, a star and the winning score together with the margin over second place, Hear the Call directly underneath in the same brass style as the commentary button, then standings and the Game Story.
+- Final Results: the winner, a star and the winning score together with the margin over second place, then the standings, then Hear the Final Word in the same brass style as the commentary button, then the Game Story (the button was moved below the standings and renamed from Hear the Call in the screen review of 2026-12-10).
 
 **Quality bar added for release**
 - A store that cannot be opened is moved to a backup folder and the app starts fresh instead of crashing.

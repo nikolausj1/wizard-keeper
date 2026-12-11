@@ -110,7 +110,7 @@ struct ScorepadGridView: View {
             announcer.togglePregame(
                 champName: champName,
                 voice: settings.announcerVoiceSelection,
-                style: settings.announcerStyleSelection
+                extraLines: settings.announcerExtraLines
             )
         } else {
             // Standings are already sorted best to worst (see
@@ -122,7 +122,7 @@ struct ScorepadGridView: View {
                 standings: standings.map { (name: $0.name, total: $0.total) },
                 insights: displayedInsights,
                 voice: settings.announcerVoiceSelection,
-                style: settings.announcerStyleSelection
+                extraLines: settings.announcerExtraLines
             )
         }
     }

@@ -491,6 +491,9 @@ private struct ResultsView: View {
     /// header was never touched, so the two screens had drifted apart.
     private var tricksSubtitleText: Text {
         let n = cards
+        // Page-level text: `paperSecondary` / `espressoInk`, not the system
+        // `.secondary` / `.primary`, which stay dark gray and black and are
+        // unreadable on the Card Table felt (the default look).
         // One localized sentence ("Tricks must total 8" / "Stiche müssen 8
         // ergeben"); the number is found inside it and set large, so the
         // translation can put it anywhere in the sentence.
@@ -500,22 +503,22 @@ private struct ResultsView: View {
         if let range = sentence.range(of: digits) {
             text = Text(String(sentence[..<range.lowerBound]))
                 .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.paperSecondary)
                 + Text(digits)
                 .font(.system(size: tricksSubtitleCountSize, weight: .heavy))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.espressoInk)
                 + Text(String(sentence[range.upperBound...]))
                 .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.paperSecondary)
         } else {
             text = Text(sentence)
                 .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.paperSecondary)
         }
         if let dealer {
             text = text + Text(" · \(dealer.displayNameSnapshot) deals")
                 .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.paperSecondary)
         }
         return text
     }

@@ -1,15 +1,15 @@
 ---
 title: App Store Listing
 created: 2026-12-10
-modified: 2026-12-10
-version: 1.2
+modified: 2026-12-11
+version: 1.9
 author: Claude Sonnet 5.5 (claude-sonnet-5-5)
 tags:
 ---
 
 # Wizard Keeper: App Store Listing
 
-Draft copy for review. Character counts were produced by script. Version 1.1 was corrected by the lead against the built app: the announcer only speaks when tapped (there is no off switch), a name without a clip is skipped, German copy uses the in-app German names, and the URLs match the drafted site pages.
+Draft copy for review. Character counts were produced by script. Version 1.1 was corrected by the lead against the built app: the announcer only speaks when tapped (there is no off switch), a name without a clip is skipped, German copy uses the in-app German names, and the URLs match the drafted site pages. Version 1.9 (2026-12-11) follows two owner decisions: the announcer has one commentary with a Cheeky switch instead of three styles, and the app has two looks (Card Table and Dark), with "Hear the Final Word" as the end-of-game button.
 
 ## English (US)
 
@@ -17,34 +17,31 @@ Draft copy for review. Character counts were produced by script. Version 1.1 was
 
 | Field | Text | Characters | Limit |
 |---|---|---|---|
-| Name | `Wizard Keeper: Scorekeeper` | 26 | 30 |
+| Name | `Wizard Scorekeeper & Announcer` | 30 | 30 |
 | Subtitle | `Scores called by an Aussie` | 26 | 30 |
-| Promotional Text | Real cards, real bids, and an Australian announcer who calls the standings after every round and roasts the table. Classic, Cheeky or Savage. Free, offline, no ads. | 164 | 170 |
+| Promotional Text | Real cards, real bids, and an Australian announcer who calls the standings after every round and roasts the whole table by name. Free, offline, no ads. | 151 | 170 |
 
 ### Keywords
 
 ```
-sheet,pad,card,game,tracker,trick,bid,wizzard,dealer,scoreboard,scorepad,scorecard,counter,announcer
+sheet,pad,card,game,tracker,trick,bid,wizzard,scoreboard,scorepad,scorecard,counter,score,keeper
 ```
 
-Characters (including commas): 100 of 100.
+Characters (including commas): 96 of 100. "score" and "keeper" were added when the name became `Wizard Scorekeeper`, because "keeper" is no longer in the name and searches for "score keeper" as two words need both; "dealer" and "announcer" made room.
 
 ### Description
 
-Characters: 2560 of 4000. Paste exactly as shown.
+Characters: 2578 of 4000. Paste exactly as shown.
 
 ```
 Wizard Keeper is the score pad for the trick-taking card game Wizard, played with real cards. It comes with an Australian announcer who calls the standings out loud after every round and takes the mickey out of the whole table.
 
 THE ANNOUNCER
-After each round, a pre-recorded Aussie voice reads out the scoreboard. Pick a style:
-- Classic: clean play-by-play, no jokes at anyone's expense
-- Cheeky: dry Australian banter, no swearing
-- Savage: harder roasts with mild language
+After each round, a pre-recorded Aussie voice reads out the scoreboard and has a go at whoever deserves it: straight play-by-play, dry banter and the odd roast. He has more than 300 lines, so he rarely repeats himself. Want him ruder? Turn on Cheeky in Settings.
 He calls your players by name: more than 900 first names are recorded, German ones and a few Aussie nicknames included. If a name is not in the pack, he calls the score without it. He only speaks when you tap the commentary button, so the table stays quiet until you want him. The announcer speaks English in every language version of the app.
 
-HEAR THE CALL, SHARE THE CALL
-When the game ends, Hear the Call plays a wrap-up broadcast of how it went. Share the Call exports a broadcast as a short vertical video, and there is a shareable recap image of the final standings too.
+THE FINAL WORD
+When the game ends, Hear the Final Word plays a wrap-up broadcast of how it went. Share the Call exports a broadcast as a short vertical video, and there is a shareable recap image of the final standings too.
 
 SCORING THAT KEEPS UP
 - 3 to 6 players
@@ -63,15 +60,14 @@ HISTORY AND PROFILES
 Browse past games and see per-player profiles with stats.
 
 BUILT FOR THE TABLE
-- Three themes: Parchment, Card Table and Walnut
-- Light and dark mode
+- Two looks: Card Table green, or Dark for late nights
 - iPhone and iPad, with a full score-sheet grid on iPad
 - Keeps the screen awake during a game
 
 PRIVATE AND FREE
 No account, no ads, no tracking, no analytics. Works offline, and all data stays on your device. Free.
 
-Note: the Cheeky and Savage styles roast the players. Savage also uses mild language.
+Note: the announcer roasts the players and uses mild language. The Cheeky setting adds ruder lines.
 
 Wizard Keeper is an independent app. It is not affiliated with, endorsed by, or sponsored by the publishers or trademark owners of the Wizard card game.
 ```
@@ -82,10 +78,10 @@ Wizard Keeper is an independent app. It is not affiliated with, endorsed by, or 
 Version 1.0: the first release.
 
 - Scorekeeping for Wizard with 3 to 6 players
-- An Australian announcer in three styles: Classic, Cheeky and Savage
-- Hear the Call and Share the Call
+- An Australian announcer who calls every round, with a Cheeky switch for ruder lines
+- Hear the Final Word and Share the Call
 - Game format changes mid-game, history and player profiles
-- Parchment, Card Table and Walnut themes, light and dark mode, iPhone and iPad
+- Card Table and Dark looks, iPhone and iPad
 ```
 
 ### Screenshot captions
@@ -96,49 +92,47 @@ Version 1.0: the first release.
 | 2 | Place your bids | 15 |
 | 3 | Enter the tricks taken | 22 |
 | 4 | Change the format mid-game | 26 |
-| 5 | Hear the Call at game end | 25 |
+| 5 | Hear the Final Word at game end | 31 |
 | 6 | Full score sheet on iPad | 24 |
+| 7 | A Dark look for late nights | 27 |
 
-Alternate App Store name the owner floated: `Wizard Scorekeeper` (18 characters). If used, the subtitle and keywords above still work unchanged, but "scorekeeper" is then no longer in the name, so consider adding it to the keywords (it would cost 12 characters).
+Name chosen by the owner on 2026-12-10: `Wizard Scorekeeper` (18 characters). The earlier proposal was `Wizard Keeper: Scorekeeper`. The home-screen name, the in-app name, the screenshots and the site stay "Wizard Keeper". No app with exactly this name showed up in the App Store searches of 2026-12-10 (one app carries it as a suffix); App Store Connect gives the final answer when the record is created. It did, on 2026-12-10: refused, "already being used". The owner then chose `Wizard Scorekeeper & Announcer` (30 characters), and the app record was created under that name the same day (Apple ID 6845878308). "Announcer" is now in the name, so it stays out of the keywords; "keeper" is not, so it stays in.
 
-Storyboard order for captions: 1. Scoreboard with the commentary button; 2. Place Bids; 3. Enter Tricks; 4. Game Format preview; 5. Final Results with Hear the Call; 6. iPad score-sheet grid.
+Storyboard. iPhone set: 1. Scoreboard with the commentary button; 2. Place Bids; 3. Enter Tricks; 4. Game Format preview; 5. Final Results with Hear the Final Word; then the Dark scoreboard with caption 7. iPad set: the score-sheet grid with caption 6, then Place Bids, Final Results and Game Format with captions 2, 5 and 4. `tools/build_store_screenshots.py` builds both sets from the masters in `showcase/stills/`.
 
 ## German (Germany)
 
-Name proposal: `Wizard Keeper: Punkteblock` (26 characters), keeping "Wizard Keeper" and adding "Punkteblock", the strongest German term. The other candidate, "Wizard Keeper: Punkte Block", is 27 characters. I prefer the compound: it reads as one word and "Punkte" and "Block" are both indexed from it. FLAG: the keywords include "Block" and "Punkte" separately in case Apple does not split compounds.
+Name: `Wizard Block & Kommentator` (26 characters), chosen by the owner on 2026-12-10 to mirror the English name; App Store Connect accepted it. "Block" is the German word for a score pad. The earlier plan was `Wizard Keeper: Punkteblock`; "Punkteblock", the strongest German search term, moved into the subtitle so it stays in the listing.
 
 ### Name, Subtitle, Promotional Text
 
 | Field | Text | Characters | Limit |
 |---|---|---|---|
-| Name | `Wizard Keeper: Punkteblock` | 26 | 30 |
-| Subtitle | `Kommentator mit Aussie-Akzent` | 29 | 30 |
+| Name | `Wizard Block & Kommentator` | 26 | 30 |
+| Subtitle | `Punkteblock mit Aussie-Stimme` | 29 | 30 |
 | Promotional Text | Echte Karten, echte Ansagen und ein australischer Kommentator, der nach jeder Runde den Spielstand durchgibt und den Tisch aufzieht. Auf Englisch. Gratis, offline. | 163 | 170 |
 
 ### Keywords
 
 ```
-Block,Punkte,Stiche,Ansage,Kartenspiel,Wizzard,Spielstand,Wahrheit,Zähler,Punktezähler,Spielblock
+Punkte,Stiche,Ansage,Kartenspiel,Wizzard,Spielstand,Wahrheit,Zähler,Punktezähler,Spielblock
 ```
 
-Characters (including commas): 97 of 100 (99 bytes, in case the field counts the umlauts double).
+Characters (including commas): 91 of 100 (93 bytes, in case the field counts the umlauts double). "Block" came out when it moved into the name; nine characters are free for one more term.
 
 ### Description
 
-Characters: 2911 of 4000. Paste exactly as shown.
+Characters: 2964 of 4000. Paste exactly as shown.
 
 ```
 Wizard Keeper ist der Punkteblock für das Stichspiel Wizard, gespielt mit echten Karten. Dazu gibt es einen australischen Kommentator, der nach jeder Runde den Spielstand laut durchgibt und dabei den ganzen Tisch aufzieht.
 
 DER KOMMENTATOR
-Nach jeder Runde liest eine aufgenommene Aussie-Stimme den Spielstand vor. Such dir einen Stil aus:
-- Klassisch: sauberer Live-Kommentar, keine Witze auf Kosten anderer
-- Frech: trockener australischer Spott, ohne Fluchen
-- Gnadenlos: härtere Sprüche und derbere Wortwahl
+Nach jeder Runde liest eine aufgenommene Aussie-Stimme den Spielstand vor und zieht auf, wer es verdient hat: sauberer Live-Kommentar, trockener Spott und hin und wieder ein härterer Spruch. Über 300 Sprüche sorgen dafür, dass er sich selten wiederholt. Soll er derber werden? Schalte in den Einstellungen "Frech" ein.
 Er nennt deine Mitspieler beim Namen: Über 900 Vornamen sind aufgenommen, darunter rund 300 deutsche. Steht ein Name nicht auf der Liste, sagt er den Punktestand ohne Namen an. Er spricht nur, wenn du auf den Kommentar-Knopf tippst. Der Kommentator spricht in allen Sprachversionen der App Englisch.
 
-SCHLUSSKOMMENTAR HÖREN UND TEILEN
-Am Spielende fasst "Schlusskommentar hören" die Partie zusammen. Mit "Kommentar teilen" exportierst du einen Kommentar als kurzes Hochformat-Video. Außerdem gibt es ein Bild mit dem Endstand zum Teilen.
+DAS SCHLUSSWORT
+Am Spielende fasst "Schlusswort hören" die Partie zusammen. Mit "Kommentar teilen" exportierst du einen Kommentar als kurzes Hochformat-Video. Außerdem gibt es ein Bild mit dem Endstand zum Teilen.
 
 PUNKTE, DIE MITHALTEN
 - 3 bis 6 Spieler
@@ -157,15 +151,14 @@ VERLAUF UND PROFILE
 Sieh dir vergangene Partien an und die Statistiken jedes Spielers.
 
 GEMACHT FÜR DEN TISCH
-- Drei Designs: Pergament, Kartentisch und Nussbaum
-- Heller und dunkler Modus
+- Zwei Farbschemata: Kartentisch in Grün oder Dunkel für lange Abende
 - iPhone und iPad, mit dem kompletten Blockraster auf dem iPad
 - Der Bildschirm bleibt während des Spiels an
 
 PRIVAT UND GRATIS
 Kein Konto, keine Werbung, kein Tracking, keine Analyse. Funktioniert offline, alle Daten bleiben auf deinem Gerät. Gratis.
 
-Hinweis: Die Stile Frech und Gnadenlos ziehen die Spieler auf. Gnadenlos verwendet dabei auch derbe Sprache.
+Hinweis: Der Kommentator zieht die Spieler auf und verwendet dabei auch derbe Sprache. Die Einstellung "Frech" schaltet noch derbere Sprüche dazu.
 
 Wizard Keeper ist eine unabhängige App. Sie steht in keiner Verbindung zu den Verlagen oder Markeninhabern des Kartenspiels Wizard und wird von ihnen weder unterstützt noch gesponsert.
 ```
@@ -176,10 +169,10 @@ Wizard Keeper ist eine unabhängige App. Sie steht in keiner Verbindung zu den V
 Version 1.0: die erste Veröffentlichung.
 
 - Punkte zählen für Wizard mit 3 bis 6 Spielern
-- Ein australischer Kommentator in drei Stilen: Klassisch, Frech und Gnadenlos
-- Schlusskommentar hören und Kommentar teilen
+- Ein australischer Kommentator für jede Runde, mit dem Schalter "Frech" für derbere Sprüche
+- Schlusswort hören und Kommentar teilen
 - Spielformat mitten im Spiel ändern, Verlauf und Spielerprofile
-- Die Designs Pergament, Kartentisch und Nussbaum, heller und dunkler Modus, iPhone und iPad
+- Die Farbschemata Kartentisch und Dunkel, iPhone und iPad
 ```
 
 ### Screenshot captions
@@ -190,10 +183,11 @@ Version 1.0: die erste Veröffentlichung.
 | 2 | Ansagen eintragen | 17 |
 | 3 | Stiche eintragen | 16 |
 | 4 | Format mitten im Spiel ändern | 29 |
-| 5 | Schlusskommentar am Spielende | 29 |
+| 5 | Das Schlusswort am Spielende | 28 |
 | 6 | Der ganze Block auf dem iPad | 28 |
+| 7 | Dunkel für lange Spieleabende | 29 |
 
-The German copy uses the German interface's own names: Kommentator (announcer), Klassisch / Frech / Gnadenlos (Classic / Cheeky / Savage), "Schlusskommentar hören" (Hear the Call), "Kommentar teilen" (Share the Call), Pergament / Kartentisch / Nussbaum (themes), Spielstand (Scoreboard), Plus/Minus-1-Regel (the hook rule).
+The German copy uses the German interface's own names: Kommentator (announcer), Frech (the Cheeky switch), "Schlusswort hören" (Hear the Final Word), "Kommentar teilen" (Share the Call), Farbschema with Kartentisch / Dunkel (Theme with Card Table / Dark), Spielstand (Scoreboard), Plus/Minus-1-Regel (the hook rule).
 
 ## App information (both locales)
 
@@ -205,7 +199,7 @@ The German copy uses the German interface's own names: Kommentator (announcer), 
 - Support URL: https://justinnikolaus.com/wizard/support.html (German: https://justinnikolaus.com/wizard/de/support.html)
 - Privacy Policy URL: https://justinnikolaus.com/wizard/privacy.html (German: https://justinnikolaus.com/wizard/de/privacy.html)
 - Marketing URL: https://justinnikolaus.com/wizard/
-- These pages are drafted in the site repository and are not live until the site is deployed. The site serves `.html` paths only, so the extensionless forms would return 404.
+- These pages have been live since 2026-12-10. The site serves `.html` paths only, so the extensionless forms would return 404.
 - Languages: English (US), German (Germany)
 
 ## Age rating worksheet
@@ -214,7 +208,7 @@ Note: the live App Store Connect form's wording, question set and options may di
 
 | Question | Proposed answer | Note |
 |---|---|---|
-| Profanity or Crude Humor | Frequent/Intense | Deliberate. The Savage style uses mild language (bloody, bugger, arse, bastard, crap, piss) and crude jokes; no stronger words are in this app. This is what yields 13+. |
+| Profanity or Crude Humor | Frequent/Intense | Deliberate. The announcer teases the players and uses mild language (bloody, bugger, hell, damn); with the Cheeky switch on it adds 20 ruder lines (arse, bastard, crap, piss). No stronger words are in this app. This is what yields 13+, and the answer was left unchanged when the three styles became one commentary on 2026-12-10. |
 | Horror/Fear Themes | None |  |
 | Alcohol, Tobacco, or Drug Use or References | None |  |
 | Medical or Treatment-Focused Content / Health or Wellness Topics | None | Ask only if the form shows it. |
@@ -249,19 +243,44 @@ No login is needed. Wizard Keeper is a scorekeeper (score pad) for the trick-tak
 
 To hear the announcer in under a minute: tap to start a new game with three players, score one round (enter each player's bid, then the tricks taken), then tap "Play Round 1 Commentary" on the scoreboard.
 
-Why 13+: the announcer has three styles, chosen in Settings > Announcer > Style. Classic has no jokes at anyone's expense, Cheeky (the default) is dry banter without swearing, and Savage uses harder roasts with mild language. The announcer only plays when the player taps the commentary button.
+Why 13+: the announcer teases the players (insult humor) and uses mild language. A switch in Settings > Announcer, called Cheeky and off by default, adds a small set of ruder lines. No strong profanity is in the app. The announcer only plays when the player taps the commentary button.
 
 Wizard Keeper is an independent app and is not affiliated with, endorsed by, or sponsored by the publishers or trademark owners of the Wizard card game.
 
 All audio is pre-recorded and bundled with the app. The app makes no network requests, needs no account, and contains no ads, tracking or analytics.
 ```
 
+## Entered in App Store Connect
+
+Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, both descriptions and the English promotional text were entered again on 2026-12-11 and read back identical to this document. **The Notes for App Review in App Store Connect still hold the 2026-12-10 text (three styles).** Apple refused the update: that record now needs the App Review contact details (first name, last name, email, phone with country code) before it accepts any change. Once the owner has added them, enter the notes above. Nothing was submitted for review.
+
+| Entered | Not entered yet |
+|---|---|
+| Name and subtitle, both languages | App Review contact details (name, phone, email) |
+| Description, keywords, promotional text, both languages | Screenshots |
+| Support, marketing and privacy policy URLs, both languages | The build |
+| Categories: Utilities, Entertainment | |
+| Copyright line | |
+| Notes for App Review (2026-12-10 text; the version 1.9 notes are not in yet) | |
+| Content rights: no third-party content | |
+| Age rating answers: 13+ | |
+| App Privacy: Data Not Collected, published | |
+| Price: free | |
+| Availability: 174 countries and regions, China mainland left out | |
+
+- Text fields: every one matched this document character for character when read back through the API.
+- Age rating: the live form has 26 questions. Profanity or Crude Humor is Frequent/Intense; every other answer is None or No, including four the worksheet below does not list (dating and relationships, shared location, social media, loot boxes). Apple shows 13+ in 172 countries or regions, 12+ in Vietnam and Korea and on systems earlier than version 26, and a self-rated 12 in Brazil.
+- App Privacy: publishing carries Apple's statement that the answers are accurate and will be updated if the app's data practices change.
+- Availability: countries and regions Apple adds later are included automatically. The App Compliance page lists two China mainland items as Missing Info (Security Assessment, AI Generated or Synthetic Content); they matter only if China mainland is switched on. The same page shows the Digital Services Act status as non-trader for this app.
+- Left at Apple's defaults: the app is offered on Apple silicon Macs (the box is ticked by default), and the Apple Vision Pro option below it was not changed either. Neither platform has been tested.
+- "What's New" is not shown for a first version, so that text waits for the first update.
+
 ## Open questions for the owner
 
-1. Name: `Wizard Keeper: Scorekeeper` (keeps the home-screen name and adds the search term) or the shorter `Wizard Scorekeeper`. The name can be changed until the version is submitted.
+1. Names: settled 2026-12-10, `Wizard Scorekeeper & Announcer` and, for Germany, `Wizard Block & Kommentator`. App Store Connect accepted both.
 2. Name at review: App Review can question an app name under Guideline 5.2. The listing carries a non-affiliation line; a fallback name is worth having ready.
-3. Subtitles: "Scores called by an Aussie" and "Kommentator mit Aussie-Akzent" are the best fits under 30 characters. "Aussie" is informal on purpose.
-4. Category: Utilities primary and Entertainment secondary, or the reverse to lean into the announcer.
+3. Subtitles: "Scores called by an Aussie" and "Punkteblock mit Aussie-Stimme". The German one was "Kommentator mit Aussie-Akzent" until the German name took the word "Kommentator"; the lead changed it so the word is not repeated and "Punkteblock" stays in the listing. Say so if you prefer the old one. "Aussie" is informal on purpose.
+4. Category: entered as Utilities primary and Entertainment secondary. It can be reversed to lean into the announcer, any time before submission.
 5. Support address: the site pages publish the same developer address as the Mosaic pages. Confirm it is monitored for this app.
-6. Age rating: follow the live form. Confirm the result reads 13+.
+6. Age rating: done 2026-12-10. It reads 13+ (12+ in Vietnam, Korea and Brazil and on older systems).
 7. A native German speaker should read the German description once before submission.

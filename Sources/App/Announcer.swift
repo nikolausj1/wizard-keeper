@@ -5,7 +5,7 @@ import SwiftData
 
 /// Announcer voice pack — see `tools/generate_announcer.py` for the
 /// ElevenLabs voice IDs and generated clip naming convention
-/// (`name_<slug>.mp3`, `inarow_<n>.mp3`, `tail_<style>_<kind>_<i>.mp3`, ...).
+/// (`name_<slug>.mp3`, `inarow_<n>.mp3`, `tail_<bucket>_<kind>_<i>.mp3`, ...).
 enum AnnouncerVoice: String, CaseIterable, Identifiable {
     // Jessica retired 2026-07-12 (Justin: drop the female voice); her clip
     // pack was removed from the bundle. Stored "jessica" settings fall back
@@ -21,17 +21,19 @@ enum AnnouncerVoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// The third announcer tier a target ships, named by the clip pack it
-/// bundles. Savage is the 13+ pack (mild language, harder roasts:
-/// `AnnouncerSavage/`, WizardKeeper); Spicy is the 18+ pack (real
-/// expletives: `AnnouncerSpicy/`, TrashTalkKeeper only). Both packs use
-/// the same tier-3 filenames and a target bundles at most one of them, so
-/// the rest of the announcer only ever sees "tier 3".
+/// The pack of extra lines a target bundles, named by its folder. Savage is
+/// the 13+ pack (mild language, ruder lines: `AnnouncerSavage/`,
+/// WizardKeeper), shown to the listener as the "Cheeky" switch; Spicy is the
+/// 18+ pack (real expletives: `AnnouncerSpicy/`, TrashTalkKeeper only). A
+/// target bundles at most one pack. Its clips are named tail_3_<kind>_<i> /
+/// leadin_3_<kind>_<i>, and its `pool.json` says which of them always play
+/// ("base", mixed into the one shared pool with the manifest's buckets 1 and
+/// 2) and which play only while the Settings switch is on ("extra").
 enum AnnouncerTopTier {
     case savage
     case spicy
 
-    /// What this build ships: `nil` when the target offers no third tier
+    /// What this build ships: `nil` when the target bundles no pack
     /// (`AppGame.config.allowsSpicyTier` is off), otherwise decided by
     /// which pack folder is actually in the bundle.
     static let bundled: AnnouncerTopTier? = {
@@ -40,86 +42,40 @@ enum AnnouncerTopTier {
         return .savage
     }()
 
+    /// The label on the Settings switch that adds this pack's extra lines.
     var displayName: String {
         switch self {
-        case .savage: return String(localized: "Savage")
+        case .savage: return String(localized: "Cheeky")
         case .spicy: return String(localized: "Spicy")
         }
     }
 
-    /// One line under the Settings picker so the pick is an informed one.
+    /// One line under the Settings switch saying what turning it on does.
     var settingsFootnote: String {
         switch self {
-        case .savage: return String(localized: "Savage roasts harder and uses mild language.")
+        case .savage: return String(localized: "Cheeky adds the ruder lines. Expect mild language.")
         case .spicy: return String(localized: "Spicy is for adult tables.")
         }
     }
 }
 
-/// Announcer commentary style. Three listener-facing tiers, each a
-/// purpose-written clip bucket of its own: Classic = bucket 1 (straight
-/// play-by-play), Cheeky = bucket 2 (dry Australian banter, strictly
-/// clean), and a third tier in bucket 3 whose content and name depend on
-/// the pack the target bundles: see `AnnouncerTopTier`. Targets with
-/// `AppGame.config.allowsSpicyTier` off never show or bundle a third tier.
-/// The case names (`fun`, `spicy`) are the stored identifiers and predate
-/// the listener-facing names; do not rename the raw values.
-enum AnnouncerStyle: Int, CaseIterable, Identifiable {
-    case classic = 1
-    case fun = 2
-    case spicy = 3
-
-    var id: Int { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .classic: return String(localized: "Classic")
-        case .fun: return String(localized: "Cheeky")
-        case .spicy: return (AnnouncerTopTier.bundled ?? .spicy).displayName
-        }
-    }
-
-    /// The on-disk clip-style bucket this tier draws from
-    /// (tail_<bucket>_<kind>_<i>). One bucket per tier now — no more
-    /// merging two buckets into one tier's pool.
-    var buckets: [Int] {
-        switch self {
-        case .classic: return [1]
-        case .fun: return [2]
-        case .spicy: return [3]
-        }
-    }
-}
-
-/// Convenience enum accessors over `AppSettings`'s raw storage. Defined
-/// here (App layer) rather than in `Models/AppSettings.swift` so the
-/// Models layer never has to import an App-layer enum.
+/// Convenience accessors over `AppSettings`'s raw storage. Defined here (App
+/// layer) rather than in `Models/AppSettings.swift` so the Models layer
+/// never has to import an App-layer type.
 extension AppSettings {
     var announcerVoiceSelection: AnnouncerVoice {
         get { AnnouncerVoice(rawValue: announcerVoiceRaw) ?? .charlie }
         set { announcerVoiceRaw = newValue.rawValue }
     }
 
-    var announcerStyleSelection: AnnouncerStyle {
-        get {
-            // Stored raw = AnnouncerStyle.rawValue (1 Classic, 2 Fun,
-            // 3 Spicy). Only 4 Vicious / 5 Unhinged remain from the
-            // original five-tier storage → Spicy. The old "3 Scorched →
-            // Fun" migration is gone: it collided with the new Spicy
-            // rawValue 3, snapping every Spicy pick back to Fun (the
-            // "can't choose anything but Fun" bug). Do NOT touch this
-            // 1/2/3 raw mapping again — see the bug above.
-            let decoded = AnnouncerStyle(rawValue: announcerStyle) ?? (announcerStyle >= 4 ? .spicy : .classic)
-            // A target without a third tier (OhHellKeeper) hides it from
-            // Settings and never bundles its clips: see
-            // `AppGame.config.allowsSpicyTier`. A store that already has
-            // 3 saved reads back as Cheeky there instead. The stored raw
-            // value is left alone: only the getter's return value
-            // downgrades.
-            if decoded == .spicy, !AppGame.config.allowsSpicyTier { return .fun }
-            return decoded
-        }
-        set { announcerStyle = newValue.rawValue }
+    /// The Settings "Cheeky" switch (adds the bundled pack's extra lines to
+    /// the announcer's pool). It reuses the old `announcerStyle` field so no
+    /// stored property changes: 3 or more means on, which is what people who
+    /// had picked the old third style already have stored; 1 and 2 mean off.
+    /// Always off in a target that bundles no pack.
+    var announcerExtraLines: Bool {
+        get { announcerStyle >= 3 && AnnouncerTopTier.bundled != nil }
+        set { announcerStyle = newValue ? 3 : 2 }
     }
 }
 
@@ -185,26 +141,46 @@ final class AnnouncerPlayer: ObservableObject {
 
     private struct Manifest: Decodable {
         let voices: [String]
-        /// style number (as string, "1"..."5") -> kind name -> variant count.
-        let styles: [String: [String: Int]]
+        /// Tail clips: bucket (as string, "1" or "2") -> kind name -> the
+        /// variant indices that exist on disk (`tail_<bucket>_<kind>_<v>`).
+        /// The lists can have holes, so a variant is never assumed from a
+        /// count. Bucket 3 is not here: it lives in the pack's `pool.json`.
+        let styles: [String: [String: [Int]]]
         let names: [String]
         let aliases: [String: String]
         let inarow: [Int]
         let perfect: [Int]
         let points: [Int]
         let zeros: [Int]
-        /// Score-grammar lead-ins: listener TIER (as string, "1"..."3",
-        /// mapping directly from `AnnouncerStyle.rawValue`) -> kind name ->
-        /// variant count. Optional so an in-flight/older `manifest.json`
-        /// without this key still decodes — lead-in lookups then just find
-        /// a zero count and skip gracefully, same as any other missing clip.
-        let leadins: [String: [String: Int]]?
+        /// Score-grammar lead-ins: bucket (as string, "1" or "2") -> kind
+        /// name -> the variant indices that exist
+        /// (`leadin_<bucket>_<kind>_<v>`), holes allowed as for `styles`.
+        /// Optional so an in-flight/older `manifest.json` without this key
+        /// still decodes: lead-in lookups then find nothing and skip
+        /// gracefully, same as any other missing clip.
+        let leadins: [String: [String: [Int]]]?
+    }
+
+    /// The bundled pack's `pool.json` (see `AnnouncerTopTier`): per kind,
+    /// which bucket-3 variants always play ("base") and which only play
+    /// while the Cheeky/Spicy switch is on ("extra").
+    private struct PackPool: Decodable {
+        struct Lines: Decodable {
+            let base: [Int]
+            let extra: [Int]
+        }
+        let tails: [String: Lines]
+        let leadins: [String: Lines]
     }
 
     private let manifest: Manifest?
+    /// `nil` when the target bundles no pack (OhHellKeeper) or the file is
+    /// unreadable; the pool is then just buckets 1 and 2.
+    private let pack: PackPool?
 
     private init() {
         manifest = Self.loadManifest()
+        pack = Self.loadPack()
         if manifest == nil {
             print("Announcer: manifest.json not found or unreadable — announcer will be silent")
         }
@@ -236,6 +212,23 @@ final class AnnouncerPlayer: ObservableObject {
         return try? JSONDecoder().decode(Manifest.self, from: data)
     }
 
+    private static func loadPack() -> PackPool? {
+        guard let tier = AnnouncerTopTier.bundled else { return nil }
+        let folder = tier == .spicy ? "AnnouncerSpicy" : "AnnouncerSavage"
+        let url = Bundle.main.url(forResource: "pool", withExtension: "json", subdirectory: folder)
+            ?? Bundle.main.url(forResource: "pool", withExtension: "json")
+        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(PackPool.self, from: data)
+    }
+
+    /// Whether the bundled pack carries at least one switch-only line, which
+    /// is when Settings offers the Cheeky switch at all.
+    static var packHasExtraLines: Bool {
+        shared.pack.map { pack in
+            pack.tails.values.contains { !$0.extra.isEmpty } || pack.leadins.values.contains { !$0.extra.isEmpty }
+        } ?? false
+    }
+
     // MARK: - Public API
 
     /// Plays [name] + [stat, if applicable] + [tail] for a mid-game
@@ -244,7 +237,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// nothing resolved), which is also printed to the console alongside
     /// the miss count for on-device verification.
     @discardableResult
-    func announce(insight: GameInsights.Insight, voice: AnnouncerVoice, style: AnnouncerStyle) -> Int {
+    func announce(insight: GameInsights.Insight, voice: AnnouncerVoice, extraLines: Bool) -> Int {
         beginAssembly()
         let voiceRaw = voice.rawValue
         var urls: [URL] = []
@@ -259,16 +252,16 @@ final class AnnouncerPlayer: ObservableObject {
         }
 
         attempted += 1
-        if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voiceRaw) { urls.append(u) }
+        if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
 
         return play(urls: urls, attempted: attempted)
     }
 
     /// Plays [name] + [tail winner]; if `lastPlaceName` is given and
-    /// `style` is Spicy (2) or above, appends [name] + [tail lastPlace].
+    /// a last-place name is given, appends [name] + [tail lastPlace].
     /// Same graceful-skip and return-count behavior as `announce`.
     @discardableResult
-    func announceWinner(name: String, lastPlaceName: String?, voice: AnnouncerVoice, style: AnnouncerStyle) -> Int {
+    func announceWinner(name: String, lastPlaceName: String?, voice: AnnouncerVoice, extraLines: Bool) -> Int {
         let voiceRaw = voice.rawValue
         var urls: [URL] = []
         var attempted = 0
@@ -276,13 +269,13 @@ final class AnnouncerPlayer: ObservableObject {
         attempted += 1
         if let u = nameURL(name, voice: voiceRaw) { urls.append(u) }
         attempted += 1
-        if let u = tailURL(kindName: "winner", style: style, voice: voiceRaw) { urls.append(u) }
+        if let u = tailURL(kindName: "winner", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
 
-        if let lastPlaceName, style.rawValue >= AnnouncerStyle.fun.rawValue {
+        if let lastPlaceName {
             attempted += 1
             if let u = nameURL(lastPlaceName, voice: voiceRaw) { urls.append(u) }
             attempted += 1
-            if let u = tailURL(kindName: "lastPlace", style: style, voice: voiceRaw) { urls.append(u) }
+            if let u = tailURL(kindName: "lastPlace", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
         }
 
         return play(urls: urls, attempted: attempted)
@@ -334,7 +327,7 @@ final class AnnouncerPlayer: ObservableObject {
         standings: [(name: String, total: Int)],
         insights: [GameInsights.Insight],
         voice: AnnouncerVoice,
-        style: AnnouncerStyle
+        extraLines: Bool
     ) -> Int {
         beginAssembly()
         let voiceRaw = voice.rawValue
@@ -355,7 +348,7 @@ final class AnnouncerPlayer: ObservableObject {
 
         attempted += 1
         var leaderLeadinResolved = false
-        if let u = leadinURL(kindName: leaderJustTookLead ? "leadNew" : "leaderTotal", style: style, voice: voiceRaw) {
+        if let u = leadinURL(kindName: leaderJustTookLead ? "leadNew" : "leaderTotal", extraLines: extraLines, voice: voiceRaw) {
             urls.append(u)
             leaderLeadinResolved = true
         }
@@ -382,7 +375,7 @@ final class AnnouncerPlayer: ObservableObject {
             // tie needs to be spoken.
             attempted += 1
             if player.total == previousTotal {
-                if let u = leadinURL(kindName: "tiedAt", style: style, voice: voiceRaw) { urls.append(u) }
+                if let u = leadinURL(kindName: "tiedAt", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
             } else if let u = resolvedURL(basename: "silence_200", voice: voiceRaw) {
                 urls.append(u)
             }
@@ -405,7 +398,7 @@ final class AnnouncerPlayer: ObservableObject {
                 if let u = nameURL(punchline.playerName, voice: voiceRaw) { urls.append(u) }
             }
             attempted += 1
-            if let u = tailURL(kindName: punchline.kind.rawValue, style: style, voice: voiceRaw) { urls.append(u) }
+            if let u = tailURL(kindName: punchline.kind.rawValue, extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
         }
 
         return play(urls: urls, attempted: attempted)
@@ -415,11 +408,11 @@ final class AnnouncerPlayer: ObservableObject {
     /// winnerBy (winner name again + lead-in + final-margin number, only
     /// when a `.winnerBy` insight with a positive `score` is present —
     /// skipped on ties) + up to 2 of `insights`' segments via
-    /// `segments(for:style:voice:attachTail:)` (the game's "story" —
+    /// `segments(for:extraLines:voice:attachTail:)` (the game's "story":
     /// perfect records, streaks, round-of-the-game, etc., same insights
     /// `FinalResultsView`'s "Game Story" section shows; `.winnerBy` itself
     /// is excluded from this pool since it's already spoken above) + last
-    /// place (name + tail, Spicy+ only, same gating as `announceWinner`).
+    /// place (name + tail, same as `announceWinner`).
     /// Replaces the bare `announceWinner` call `FinalResultsView` used
     /// before the Game Story feature. Story-beat tails are NOT subject to
     /// `announceRoundUpdate`'s one-punchline-per-broadcast rule — same
@@ -434,7 +427,7 @@ final class AnnouncerPlayer: ObservableObject {
         lastPlaceName: String?,
         insights: [GameInsights.Insight],
         voice: AnnouncerVoice,
-        style: AnnouncerStyle
+        extraLines: Bool
     ) -> Int {
         beginAssembly()
         let voiceRaw = voice.rawValue
@@ -444,30 +437,30 @@ final class AnnouncerPlayer: ObservableObject {
         attempted += 1
         if let u = nameURL(winnerName, voice: voiceRaw) { urls.append(u) }
         attempted += 1
-        if let u = tailURL(kindName: "winner", style: style, voice: voiceRaw) { urls.append(u) }
+        if let u = tailURL(kindName: "winner", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
 
         if let winnerByInsight = insights.first(where: { $0.kind == .winnerBy }),
            let margin = winnerByInsight.score, margin > 0 {
             attempted += 1
             if let u = nameURL(winnerName, voice: voiceRaw) { urls.append(u) }
             attempted += 1
-            if let u = leadinURL(kindName: "winnerBy", style: style, voice: voiceRaw) { urls.append(u) }
+            if let u = leadinURL(kindName: "winnerBy", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
             attempted += 1
             if let u = numClipURL(score: margin, voice: voiceRaw) { urls.append(u) }
         }
 
         let selected = insights.filter { $0.kind != .winnerBy }.prefix(2)
         for insight in selected {
-            let (segs, segAttempted) = segments(for: insight, style: style, voice: voiceRaw, attachTail: true)
+            let (segs, segAttempted) = segments(for: insight, extraLines: extraLines, voice: voiceRaw, attachTail: true)
             attempted += segAttempted
             urls.append(contentsOf: segs)
         }
 
-        if let lastPlaceName, style.rawValue >= AnnouncerStyle.fun.rawValue {
+        if let lastPlaceName {
             attempted += 1
             if let u = nameURL(lastPlaceName, voice: voiceRaw) { urls.append(u) }
             attempted += 1
-            if let u = tailURL(kindName: "lastPlace", style: style, voice: voiceRaw) { urls.append(u) }
+            if let u = tailURL(kindName: "lastPlace", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
         }
 
         return play(urls: urls, attempted: attempted)
@@ -479,7 +472,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// deal. No intro, no transitions — roughly 6–8 seconds:
     /// [champ name + reigningChamp tail]? + [freshGame tail] + [kickoff tail].
     @discardableResult
-    func announcePregame(champName: String?, voice: AnnouncerVoice, style: AnnouncerStyle) -> Int {
+    func announcePregame(champName: String?, voice: AnnouncerVoice, extraLines: Bool) -> Int {
         beginAssembly()
         let voiceRaw = voice.rawValue
         var urls: [URL] = []
@@ -489,43 +482,43 @@ final class AnnouncerPlayer: ObservableObject {
             attempted += 1
             if let u = nameURL(champName, voice: voiceRaw) { urls.append(u) }
             attempted += 1
-            if let u = tailURL(kindName: "reigningChamp", style: style, voice: voiceRaw) { urls.append(u) }
+            if let u = tailURL(kindName: "reigningChamp", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
         }
 
         attempted += 1
-        if let u = tailURL(kindName: "freshGame", style: style, voice: voiceRaw) { urls.append(u) }
+        if let u = tailURL(kindName: "freshGame", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
 
         attempted += 1
-        if let u = tailURL(kindName: "kickoff", style: style, voice: voiceRaw) { urls.append(u) }
+        if let u = tailURL(kindName: "kickoff", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
 
         return play(urls: urls, attempted: attempted)
     }
 
-    /// Plays a short sample of the given voice/style for the Settings
+    /// Plays a short sample of the given voice for the Settings
     /// "Preview Voice" button: the "winner" tail clip alone. Simplified
     /// down from [seg intro] + [tail winner] now that the connective
     /// machinery is gone — see `announceRoundUpdate`. Callers
     /// (`SettingsView`) handle the stop-if-playing toggle themselves via
     /// `isPlaying`/`stop()` — this method just plays.
     @discardableResult
-    func preview(voice: AnnouncerVoice, style: AnnouncerStyle) -> Int {
+    func preview(voice: AnnouncerVoice, extraLines: Bool) -> Int {
         beginAssembly()
         let voiceRaw = voice.rawValue
         var urls: [URL] = []
         let attempted = 1
 
-        if let u = tailURL(kindName: "winner", style: style, voice: voiceRaw) { urls.append(u) }
+        if let u = tailURL(kindName: "winner", extraLines: extraLines, voice: voiceRaw) { urls.append(u) }
 
         return play(urls: urls, attempted: attempted)
     }
 
     /// Toggle helper for the round-zero pregame call — same stop-if-playing
     /// behavior as `toggleRoundUpdate`.
-    func togglePregame(champName: String?, voice: AnnouncerVoice, style: AnnouncerStyle) {
+    func togglePregame(champName: String?, voice: AnnouncerVoice, extraLines: Bool) {
         if isPlaying {
             stop()
         } else {
-            announcePregame(champName: champName, voice: voice, style: style)
+            announcePregame(champName: champName, voice: voice, extraLines: extraLines)
         }
     }
 
@@ -537,12 +530,12 @@ final class AnnouncerPlayer: ObservableObject {
         standings: [(name: String, total: Int)],
         insights: [GameInsights.Insight],
         voice: AnnouncerVoice,
-        style: AnnouncerStyle
+        extraLines: Bool
     ) {
         if isPlaying {
             stop()
         } else {
-            announceRoundUpdate(roundNumber: roundNumber, standings: standings, insights: insights, voice: voice, style: style)
+            announceRoundUpdate(roundNumber: roundNumber, standings: standings, insights: insights, voice: voice, extraLines: extraLines)
         }
     }
 
@@ -641,12 +634,12 @@ final class AnnouncerPlayer: ObservableObject {
         usedInAssembly.removeAll()
     }
 
-    /// Draws a variant index for a category without repeating within the
-    /// current announcement, and avoiding the previous announcement's pick
-    /// when an alternative exists. Falls back to reuse only when every
-    /// variant is already spent (better a repeat than silence).
-    private func pickVariant(category: String, count: Int, styleRaw: Int) -> Int {
-        let key = "\(styleRaw)_\(category)"
+    /// Draws an index in `0..<count` for a category without repeating within
+    /// the current announcement, and avoiding the previous announcement's
+    /// pick when an alternative exists. Falls back to reuse only when every
+    /// entry is already spent (better a repeat than silence).
+    private func pickVariant(category: String, count: Int) -> Int {
+        let key = category
         let pool = Array(0..<count)
         var candidates = pool.filter { !usedInAssembly.contains("\(key)_\($0)") }
         if candidates.isEmpty { candidates = pool }
@@ -660,55 +653,64 @@ final class AnnouncerPlayer: ObservableObject {
         return chosen
     }
 
-    /// Picks a no-repeat tail variant for (style, kind) from the manifest's
-    /// variant count, and falls back to variant 0 if the chosen file isn't
-    /// on disk yet (generation may still be in progress). Returns `nil`
-    /// only if nothing is resolvable.
-    private func tailURL(kindName: String, style: AnnouncerStyle, voice: String) -> URL? {
-        // Flat index space over every (bucket, variant) pair in the tier's
-        // pool. Each tier now maps to exactly one purpose-written bucket
-        // (see `AnnouncerStyle.buckets`) rather than the retired five-
-        // bucket layout's two-bucket merge, but the pool shape is kept
-        // general so a tier could still span more than one bucket later.
-        var pool: [(bucket: Int, variant: Int)] = []
-        for bucket in style.buckets {
-            let count = manifest?.styles[String(bucket)]?[kindName] ?? 0
-            for v in 0..<count { pool.append((bucket, v)) }
+    /// Every (bucket, variant) line that may play for a kind: the manifest's
+    /// buckets 1 and 2, the pack's base lines (bucket 3), and, only when
+    /// `extraLines` is on, the pack's extra lines. One flat pool, no style.
+    private func pool(
+        kindName: String,
+        leadin: Bool,
+        extraLines: Bool
+    ) -> [(bucket: Int, variant: Int)] {
+        var entries: [(bucket: Int, variant: Int)] = []
+        let table = leadin ? manifest?.leadins : manifest?.styles
+        for bucket in [1, 2] {
+            for v in table?[String(bucket)]?[kindName] ?? [] { entries.append((bucket, v)) }
         }
-        guard !pool.isEmpty else { return nil }
-        let flat = pickVariant(category: "tail_\(kindName)", count: pool.count, styleRaw: style.rawValue)
-        let pick = pool[flat]
-        if let url = resolvedURL(basename: "tail_\(pick.bucket)_\(kindName)_\(pick.variant)", voice: voice) {
-            return url
+        let lines = leadin ? pack?.leadins[kindName] : pack?.tails[kindName]
+        if let lines {
+            for v in lines.base { entries.append((3, v)) }
+            if extraLines { for v in lines.extra { entries.append((3, v)) } }
         }
-        // Fallback: first pool entry (generation may still be in flight).
-        let first = pool[0]
-        if flat != 0, let url = resolvedURL(basename: "tail_\(first.bucket)_\(kindName)_\(first.variant)", voice: voice) {
-            return url
+        return entries
+    }
+
+    /// Picks a no-repeat clip for `kindName` from the pool (see `pool`),
+    /// preferring the pick but falling back to any other pool entry whose
+    /// file is on disk (generation may still be in flight). `nil` only if
+    /// nothing in the pool resolves.
+    private func pickedURL(
+        prefix: String,
+        kindName: String,
+        leadin: Bool,
+        extraLines: Bool,
+        voice: String
+    ) -> URL? {
+        let entries = pool(kindName: kindName, leadin: leadin, extraLines: extraLines)
+        guard !entries.isEmpty else { return nil }
+        let flat = pickVariant(category: "\(prefix)_\(kindName)", count: entries.count)
+        func url(_ e: (bucket: Int, variant: Int)) -> URL? {
+            resolvedURL(basename: "\(prefix)_\(e.bucket)_\(kindName)_\(e.variant)", voice: voice)
+        }
+        if let u = url(entries[flat]) { return u }
+        for (i, e) in entries.enumerated() where i != flat {
+            if let u = url(e) { return u }
         }
         return nil
     }
 
+    /// A no-repeat tail line for `kindName`, drawn from the one shared pool
+    /// (`pool`); the pack's extra lines join it only when `extraLines` is on.
+    private func tailURL(kindName: String, extraLines: Bool, voice: String) -> URL? {
+        pickedURL(prefix: "tail", kindName: kindName, leadin: false, extraLines: extraLines, voice: voice)
+    }
+
     // MARK: - Score-grammar clip resolution (NAME! + lead-in + number)
 
-    /// Picks a no-repeat lead-in variant for (tier, kind) from the
-    /// manifest's `leadins` counts and falls back to variant 0 if the
-    /// chosen file isn't on disk yet, same pattern as `tailURL`. Unlike
-    /// `tailURL`'s merged five-bucket pool, `tier` maps DIRECTLY from
-    /// `AnnouncerStyle.rawValue` (classic=1, fun=2, spicy=3) — lead-ins
-    /// carry facts, not spice, so there's no bucket merging here.
-    private func leadinURL(kindName: String, style: AnnouncerStyle, voice: String) -> URL? {
-        let tier = style.rawValue
-        let count = manifest?.leadins?[String(tier)]?[kindName] ?? 0
-        guard count > 0 else { return nil }
-        let variant = pickVariant(category: "leadin_\(kindName)", count: count, styleRaw: tier)
-        if let url = resolvedURL(basename: "leadin_\(tier)_\(kindName)_\(variant)", voice: voice) {
-            return url
-        }
-        if variant != 0, let url = resolvedURL(basename: "leadin_\(tier)_\(kindName)_0", voice: voice) {
-            return url
-        }
-        return nil
+    /// A no-repeat lead-in for `kindName`, drawn from the same kind of
+    /// shared pool as `tailURL` (manifest `leadins` buckets 1 and 2, plus the
+    /// pack's lead-ins, extra ones only when `extraLines` is on).
+    private func leadinURL(kindName: String, extraLines: Bool, voice: String) -> URL? {
+        pickedURL(prefix: "leadin", kindName: kindName, leadin: true, extraLines: extraLines, voice: voice)
     }
 
     /// `num_<n>` / `num_m<n>` (tens family, Wizard) or `num1_<n>` (integer
@@ -788,26 +790,26 @@ final class AnnouncerPlayer: ObservableObject {
     /// own running totals, same bookkeeping as before this was extracted.
     private func segments(
         for insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
         switch insight.kind {
         case .leaderTotal, .leadChange, .leadGrew, .leadShrank, .bottomDeeper, .bottomClimb,
              .bigRound, .nosedive, .mover, .tiedAt, .winnerBy:
-            return leadinNumSegments(insight: insight, style: style, voice: voice, attachTail: attachTail)
+            return leadinNumSegments(insight: insight, extraLines: extraLines, voice: voice, attachTail: attachTail)
         case .chase:
-            return chaseSegments(insight: insight, style: style, voice: voice, attachTail: attachTail)
+            return chaseSegments(insight: insight, extraLines: extraLines, voice: voice, attachTail: attachTail)
         case .onTopStreak:
-            return onTopSegments(insight: insight, style: style, voice: voice, attachTail: attachTail)
+            return onTopSegments(insight: insight, extraLines: extraLines, voice: voice, attachTail: attachTail)
         case .basementSince:
-            return basementSegments(insight: insight, style: style, voice: voice, attachTail: attachTail)
+            return basementSegments(insight: insight, extraLines: extraLines, voice: voice, attachTail: attachTail)
         case .leadStatic, .bottomStatic:
-            return completeLineSegments(insight: insight, style: style, voice: voice, attachTail: attachTail)
+            return completeLineSegments(insight: insight, extraLines: extraLines, voice: voice, attachTail: attachTail)
         case .earlyGame, .lateGame:
-            return namelessLeadinSegments(insight: insight, style: style, voice: voice)
+            return namelessLeadinSegments(insight: insight, extraLines: extraLines, voice: voice)
         default:
-            return legacySegments(insight: insight, style: style, voice: voice, attachTail: attachTail)
+            return legacySegments(insight: insight, extraLines: extraLines, voice: voice, attachTail: attachTail)
         }
     }
 
@@ -819,7 +821,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// multiple of 10 (out-of-sync data or generation gap).
     private func leadinNumSegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
@@ -840,7 +842,7 @@ final class AnnouncerPlayer: ObservableObject {
         let emphasized = [.leadChange, .bigRound, .winnerBy].contains(insight.kind)
         if let score = insight.score, let numURL = numClipURL(score: score, voice: voice, emphasized: emphasized) {
             attempted += 1
-            if let u = leadinURL(kindName: leadinKind, style: style, voice: voice) {
+            if let u = leadinURL(kindName: leadinKind, extraLines: extraLines, voice: voice) {
                 urls.append(u)
                 // The engineered DRAMATIC PAUSE: lead-in tails are trimmed
                 // of ragged silence at generation time, so this fixed
@@ -857,14 +859,14 @@ final class AnnouncerPlayer: ObservableObject {
             if let statBasename = statBasename(kind: insight.kind, value: insight.value),
                let u = resolvedURL(basename: statBasename, voice: voice) {
                 urls.append(u)
-            } else if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) {
+            } else if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) {
                 urls.append(u)
             }
         }
 
         if attachTail {
             attempted += 1
-            if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+            if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         }
 
         return (urls, attempted)
@@ -876,7 +878,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// segment, same graceful-skip philosophy as everywhere else.
     private func chaseSegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
@@ -888,7 +890,7 @@ final class AnnouncerPlayer: ObservableObject {
 
         attempted += 1
         var chaseLeadinResolved = false
-        if let u = leadinURL(kindName: "chase", style: style, voice: voice) {
+        if let u = leadinURL(kindName: "chase", extraLines: extraLines, voice: voice) {
             urls.append(u)
             chaseLeadinResolved = true
         }
@@ -905,7 +907,7 @@ final class AnnouncerPlayer: ObservableObject {
 
         if attachTail {
             attempted += 1
-            if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+            if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         }
 
         return (urls, attempted)
@@ -916,7 +918,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// `ontop_<n>` is a complete phrase on its own).
     private func onTopSegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
@@ -931,7 +933,7 @@ final class AnnouncerPlayer: ObservableObject {
 
         if attachTail {
             attempted += 1
-            if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+            if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         }
 
         return (urls, attempted)
@@ -941,7 +943,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// NOT `score`) — same no-lead-in shape as `onTopSegments`.
     private func basementSegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
@@ -956,7 +958,7 @@ final class AnnouncerPlayer: ObservableObject {
 
         if attachTail {
             attempted += 1
-            if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+            if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         }
 
         return (urls, attempted)
@@ -966,7 +968,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// complete sentence, no number follows.
     private func completeLineSegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
@@ -977,11 +979,11 @@ final class AnnouncerPlayer: ObservableObject {
         if let u = nameURL(insight.playerName, voice: voice) { urls.append(u) }
 
         attempted += 1
-        if let u = leadinURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+        if let u = leadinURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
 
         if attachTail {
             attempted += 1
-            if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+            if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         }
 
         return (urls, attempted)
@@ -992,12 +994,12 @@ final class AnnouncerPlayer: ObservableObject {
     /// garnish per the contract, never the broadcast's one tail slot).
     private func namelessLeadinSegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String
     ) -> (urls: [URL], attempted: Int) {
         var urls: [URL] = []
         let attempted = 1
-        if let u = leadinURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+        if let u = leadinURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         return (urls, attempted)
     }
 
@@ -1008,7 +1010,7 @@ final class AnnouncerPlayer: ObservableObject {
     /// value) + tail (only when `attachTail`).
     private func legacySegments(
         insight: GameInsights.Insight,
-        style: AnnouncerStyle,
+        extraLines: Bool,
         voice: String,
         attachTail: Bool
     ) -> (urls: [URL], attempted: Int) {
@@ -1025,11 +1027,61 @@ final class AnnouncerPlayer: ObservableObject {
 
         if attachTail {
             attempted += 1
-            if let u = tailURL(kindName: insight.kind.rawValue, style: style, voice: voice) { urls.append(u) }
+            if let u = tailURL(kindName: insight.kind.rawValue, extraLines: extraLines, voice: voice) { urls.append(u) }
         }
 
         return (urls, attempted)
     }
+
+    #if DEBUG
+    // MARK: - Pool dump (debug)
+
+    /// Prints the shape of the shared pool for `-announcerPoolDump`: per
+    /// tail kind and lead-in kind, how many always-on ("base": buckets 1, 2
+    /// and the pack's base lines) and switch-only ("extra") entries there
+    /// are and how many of them have no mp3 in the bundle for `voice`, then
+    /// totals and the per-source split.
+    func printPoolDump(voice: AnnouncerVoice) {
+        let voiceRaw = voice.rawValue
+        var total = (base: 0, extra: 0, missing: 0, b1: 0, b2: 0, b3base: 0, b3extra: 0)
+
+        func dump(label: String, prefix: String, leadin: Bool) {
+            let table = leadin ? manifest?.leadins : manifest?.styles
+            let packLines = leadin ? pack?.leadins : pack?.tails
+            var kinds = Set<String>()
+            for bucket in ["1", "2"] { kinds.formUnion(table?[bucket]?.keys.map { $0 } ?? []) }
+            kinds.formUnion(packLines?.keys.map { $0 } ?? [])
+            for kind in kinds.sorted() {
+                var base = 0, extra = 0, missing = 0
+                func count(bucket: Int, variants: [Int], isExtra: Bool) {
+                    for v in variants {
+                        if isExtra { extra += 1 } else { base += 1 }
+                        switch bucket {
+                        case 1: total.b1 += 1
+                        case 2: total.b2 += 1
+                        default: if isExtra { total.b3extra += 1 } else { total.b3base += 1 }
+                        }
+                        if resolvedURL(basename: "\(prefix)_\(bucket)_\(kind)_\(v)", voice: voiceRaw) == nil {
+                            missing += 1
+                        }
+                    }
+                }
+                count(bucket: 1, variants: table?["1"]?[kind] ?? [], isExtra: false)
+                count(bucket: 2, variants: table?["2"]?[kind] ?? [], isExtra: false)
+                count(bucket: 3, variants: packLines?[kind]?.base ?? [], isExtra: false)
+                count(bucket: 3, variants: packLines?[kind]?.extra ?? [], isExtra: true)
+                print("POOLDUMP \(label) \(kind) base=\(base) extra=\(extra) missing=\(missing)")
+                total.base += base
+                total.extra += extra
+                total.missing += missing
+            }
+        }
+
+        dump(label: "tail", prefix: "tail", leadin: false)
+        dump(label: "leadin", prefix: "leadin", leadin: true)
+        print("POOLDUMP total base=\(total.base) extra=\(total.extra) missing=\(total.missing) b1=\(total.b1) b2=\(total.b2) b3base=\(total.b3base) b3extra=\(total.b3extra)")
+    }
+    #endif
 
     // MARK: - Name slugging
 
@@ -1050,14 +1102,13 @@ final class AnnouncerPlayer: ObservableObject {
     /// since Xcode's handling of nested folder references vs. flattened
     /// groups can differ: `Announcer/<voice>/<basename>.mp3` as a true
     /// subdirectory, and `Announcer` as the subdirectory with `<voice>/`
-    /// baked into the resource name. Then, if neither hit, retries both
-    /// layouts again under `AnnouncerSpicy` — spicy-bucket clips
-    /// (tail_3_*, leadin_3_*) ship in that separate folder, which only the
-    /// 18+ TrashTalkKeeper target bundles (see project.yml and
-    /// `GameVariant.allowsSpicyTier`). In WizardKeeper/OhHellKeeper the
-    /// folder simply isn't in the bundle, so these two lookups just miss
-    /// like any other absent clip — no special-casing needed at the call
-    /// site.
+    /// baked into the resource name. If neither hits, retries both layouts
+    /// under the pack folders (`AnnouncerSavage`, `AnnouncerSpicy`), where
+    /// the pack's bucket-3 clips (tail_3_*, leadin_3_*) live. A target
+    /// bundles at most one pack (see `AnnouncerTopTier`, project.yml and
+    /// `GameVariant.allowsSpicyTier`); in a target with none these lookups
+    /// just miss like any other absent clip, so no special-casing is needed
+    /// at the call site.
     private func resolvedURL(basename: String, voice: String) -> URL? {
         if let url = Bundle.main.url(forResource: basename, withExtension: "mp3", subdirectory: "Announcer/\(voice)") {
             return url
@@ -1065,7 +1116,7 @@ final class AnnouncerPlayer: ObservableObject {
         if let url = Bundle.main.url(forResource: "\(voice)/\(basename)", withExtension: "mp3", subdirectory: "Announcer") {
             return url
         }
-        // Tier-3 packs: a target bundles at most one of these folders (see
+        // Bucket-3 packs: a target bundles at most one of these folders (see
         // `AnnouncerTopTier`), so whichever is present answers.
         for pack in ["AnnouncerSavage", "AnnouncerSpicy"] {
             if let url = Bundle.main.url(forResource: basename, withExtension: "mp3", subdirectory: "\(pack)/\(voice)") {

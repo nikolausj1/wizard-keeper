@@ -12,7 +12,10 @@ tier-3 filenames (see TAILS_SAVAGE). The old five-bucket corpus and the seg_* co
 were retired in the 2026-07-25 rewrite (score-rundown broadcast).
 
 Resumable: existing non-empty files are skipped. Writes manifest.json with
-tail-variant counts so the app can pick clips without directory scans.
+the surviving tail and lead-in variant indices of styles 1 and 2, plus a
+pool.json beside each third-tier pack (Savage, Spicy) listing its base and
+switch-only ("extra") indices, so the app can pick clips without directory
+scans.
 
 Usage: source ~/.secrets/api-keys.env && python3 tools/generate_announcer.py
 
@@ -20,7 +23,8 @@ Optional environment variables (all unset = the behavior above, unchanged):
   ANNOUNCER_STAGE=<dir>   Write nothing into the repo. Every clip that needs
                           generating goes to <dir>/<Folder>/<voice>/<file>
                           (Folder = Announcer, AnnouncerSpicy, AnnouncerSavage)
-                          and manifest.json to <dir>/Announcer/manifest.json.
+                          and manifest.json to <dir>/Announcer/manifest.json, with
+                          pool.json in <dir>/AnnouncerSavage and <dir>/AnnouncerSpicy.
                           A clip needs generating when it is missing from the
                           real repo folder (size over 1000 bytes) or matches a
                           force prefix. Clips already staged are skipped, so a
@@ -35,6 +39,7 @@ Optional environment variables (all unset = the behavior above, unchanged):
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -641,6 +646,9 @@ POINTS = {40:"Forty",50:"Fifty",60:"Sixty",70:"Seventy",80:"Eighty",90:"Ninety",
           190:"One hundred ninety",200:"Two hundred",210:"Two hundred ten",220:"Two hundred twenty"}
 
 # --- Flavor tails (punchlines): tier -> kind -> variants -------------
+# None marks a line cut in the 2026-12-10 commentary review. Positions are
+# never reused or shifted, because the position is the clip's file name
+# (tail_<style>_<kind>_<index>.mp3); a cut line leaves a hole and no clip.
 # Three purpose-written characters. 1 Classic "The Pro": straight
 # play-by-play. 2 Cheeky "The Larrikin" (rewritten 2026-12-10): dry
 # Australian banter in sporting-commentary idiom (the ladder, the wooden
@@ -655,45 +663,45 @@ POINTS = {40:"Forty",50:"Fifty",60:"Sixty",70:"Seventy",80:"Eighty",90:"Ninety",
 TAILS = {
  1: {
   "leadChange": ["A NEW leader at the table.", "The top spot changes hands.", "First place has a new owner.", "The lead just moved.", "That's a new name up top."],
-  "nosedive": ["That one left a mark.", "A tough, tough round.", "That round is going to sting.", "Nobody saw that coming.", "The scoreboard felt that one."],
-  "everybodyHit": ["EVERYBODY hit! What a round.", "A clean sweep. Everyone landed it.", "Not a single miss among them.", "A round for the record books.", "Every bid, right on the money."],
-  "carnage": ["What a round. Almost nobody survived.", "The deck showed no mercy.", "A rough one for the whole table.", "Tough round, across the board.", "That round humbled everybody."],
+  "nosedive": [None, "A tough, tough round.", "That round is going to sting.", None, None],
+  "everybodyHit": ["EVERYBODY hit! What a round.", "A clean sweep. Everyone landed it.", "Not a single miss among them.", None, "Every bid, right on the money."],
+  "carnage": ["What a round. Almost nobody survived.", "The deck showed no mercy.", "A rough one for the whole table.", "Tough round, across the board.", None],
   "tightRace": ["Neck and neck at the top.", "This one's coming down to the wire.", "Barely any daylight between them.", "Too close to call right now.", "A real battle at the top."],
-  "kickoff": ["Shuffle up and deal. Let's play.", "Round one. Here we go.", "Fresh deck, fresh chances. Good luck.", "Let's get started, everybody.", "Cards are in the air."],
+  "kickoff": ["Shuffle up and deal. Let's play.", "Round one. Here we go.", None, "Let's get started, everybody.", None],
   "chasing": ["Right on the leader's heels.", "The chase is on.", "Within striking distance now.", "Keeping the pressure on.", "Closing the gap, round by round."],
-  "trailing": ["Bringing up the rear, folks.", "Last place, for now.", "Room to grow, friend.", "The comeback starts now.", "Plenty of game left to find it."],
+  "trailing": ["Bringing up the rear, folks.", "Last place, for now.", None, "The comeback starts now.", "Plenty of game left to find it."],
   "leading": ["Out in front and cruising.", "Top of the pile, folks.", "Setting the pace so far.", "The one to beat right now.", "Comfortably ahead of the field."],
   "reigningChamp": ["The reigning champion is at the table.", "Last game's winner is back.", "The defending champion has arrived.", "Back again, fresh off a win.", "The champion returns to the table."],
-  "freshGame": ["A fresh scorepad. Anything can happen.", "New game, clean slate. Good luck, everyone.", "Everybody starts even tonight.", "A brand new scoreboard, zero to zero.", "Here we go again, folks."],
+  "freshGame": ["A fresh scorepad. Anything can happen.", "New game, clean slate. Good luck, everyone.", None, None, "Here we go again, folks."],
   "perfect": ["Still PERFECT. Not a single miss yet.", "Flawless. The bids just keep landing.", "A spotless record so far.", "Not one wrong call yet.", "Still hasn't put a foot wrong."],
   "hotStreak": ["On fire. Another bid, another hit.", "The streak continues. They don't miss.", "Locked in right now.", "Everything is landing for them.", "Bid after bid, right on target."],
   "coldStreak": ["The cold streak continues. Hang in there.", "Ice cold. Somebody grab a blanket.", "Another miss. The wheels are wobbling.", "The luck has got to turn soon.", "A rough patch. It happens to everyone."],
   "bigRound": ["BOOM. The round of the game.", "A massive round. Well earned.", "That's the biggest round yet.", "A monster round right there.", "That round will be hard to top."],
   "zeroSpecialist": ["Another perfect zero. An artist at work.", "Bid nothing, took nothing. Poetry, folks.", "Zero and zero, exactly as planned.", "A quiet kind of mastery, that.", "Doing absolutely nothing, beautifully."],
   "boldestBidder": ["The boldest bid at the table. No fear.", "Swinging big again.", "Betting on themselves, every single time.", "That's a confident bid right there.", "Not afraid to go big tonight."],
-  "winner": ["That's the game. Take a bow.", "It's all over. What a performance.", "A win, clean and deserved.", "Game over. Well played.", "Ballgame. And a good one."],
-  "lastPlace": ["Somebody had to come in last.", "Better luck next game, friend.", "Last place, but great company tonight.", "The comeback story starts here.", "Everybody's got an off night sometimes."],
+  "winner": ["That's the game. Take a bow.", "It's all over. What a performance.", "A win, clean and deserved.", "Game over. Well played.", None],
+  "lastPlace": ["Somebody had to come in last.", "Better luck next game, friend.", "Last place, but great company tonight.", None, "Everybody's got an off night sometimes."],
  },
  2: {
-  "leadChange": ["New leader. Top of the ladder, and insufferable already.", "There's been a coup. Nobody panic.", "The top spot's been pinched in broad daylight.", "New name up top. Enjoy it while it lasts, mate.", "Lead's changed hands. The old leader is filthy."],
-  "nosedive": ["Oof. That's an absolute shocker.", "That round was a proper howler.", "The wheels have come right off, mate.", "Hit for six, straight over the fence.", "Somebody check on them. That was grim."],
-  "everybodyHit": ["Everybody hit. Who are you people?", "A clean sweep. I'm calling a steward's inquiry.", "All hits. Suspiciously competent, the lot of you.", "Not one miss. Somebody's been practising.", "Everyone nailed it. I don't trust it."],
+  "leadChange": ["New leader. Top of the ladder, and insufferable already.", "There's been a coup. Nobody panic.", "The top spot's been pinched in broad daylight.", "New name up top. Enjoy it while it lasts, mate.", None],
+  "nosedive": ["Oof. That's an absolute shocker.", "That round was a proper howler.", "The wheels have come right off, mate.", None, "Somebody check on them. That was grim."],
+  "everybodyHit": ["Everybody hit. Who are you people?", None, "All hits. Suspiciously competent, the lot of you.", "Not one miss. Somebody's been practising.", None],
   "carnage": ["Carnage. An absolute dog's breakfast.", "What a shambles. Nobody's covered in glory there.", "The deck took no prisoners that round.", "Clangers everywhere. The whole table's had a shocker.", "Rough as guts, that round. Moving on."],
-  "tightRace": ["Tight as a drum up top.", "Nothing in it. Somebody's about to crack.", "You couldn't slide a card between them.", "It's anyone's game, and they all know it.", "The leader can hear footsteps. Loud ones."],
-  "kickoff": ["Righto. Shuffle up, let's see who cracks first.", "Round one. Best of luck. You'll need it.", "Cards are out. Let the excuses begin.", "Here we go. Try not to embarrass yourselves.", "Deal 'em up. No pressure, everyone's only watching."],
+  "tightRace": ["Tight as a drum up top.", None, "You couldn't slide a card between them.", "It's anyone's game, and they all know it.", "The leader can hear footsteps. Loud ones."],
+  "kickoff": ["Righto. Shuffle up, let's see who cracks first.", "Round one. Best of luck. You'll need it.", None, "Here we go. Try not to embarrass yourselves.", None],
   "chasing": ["Breathing right down the leader's neck.", "Lurking, like a magpie in spring.", "Sitting in the box seat, waiting to pounce.", "Close enough to smell the lead.", "One good round from pinching the lot."],
-  "trailing": ["Holding the wooden spoon, and holding it well.", "Bottom of the ladder. Lovely view of everyone's backs.", "Dead last. But the night is young, mate.", "Bringing up the rear, bless 'em.", "Somebody send a search party down there."],
-  "leading": ["Top of the ladder, and doesn't everybody know it.", "Out in front. Daylight second.", "Leading, and getting a bit smug about it.", "In the box seat. For now.", "Cruising up top like they own the joint."],
-  "reigningChamp": ["The champ's back, and hasn't it gone to their head.", "Reigning champion. Target firmly on the back.", "Last game's winner. Hasn't stopped mentioning it.", "The defending champ, strutting in like royalty.", "Title holder. Everyone here wants that scalp."],
-  "freshGame": ["Fresh scorepad. Give it five minutes.", "New game. Everyone's a chance, technically.", "Clean slate. Old grudges still apply.", "All square. Enjoy the peace while it lasts.", "New game, same mob, same dodgy bids."],
-  "perfect": ["Still perfect. Bit of a show-off, really.", "Hasn't missed yet. I want the sleeves checked.", "Flawless. It's getting on everyone's nerves.", "Still perfect. Somebody cut that tall poppy down.", "Not a foot wrong. Frankly, it's rude."],
-  "hotStreak": ["On an absolute tear. You little ripper.", "Can't miss. Going off like a frog in a sock.", "Red hot. The rest of you, take notes.", "Another one. This is getting out of hand.", "Seeing the cards like beach balls right now."],
-  "coldStreak": ["Another miss. Colder than a Canberra winter.", "Missed again. Couldn't win a chook raffle right now.", "The cards have gone on strike.", "Another miss. Somebody put the kettle on.", "Can't buy a bid at the moment."],
+  "trailing": [None, "Bottom of the ladder. Lovely view of everyone's backs.", "Dead last. But the night is young, mate.", "Bringing up the rear, bless 'em.", "Somebody send a search party down there."],
+  "leading": ["Top of the ladder, and doesn't everybody know it.", None, "Leading, and getting a bit smug about it.", "In the box seat. For now.", "Cruising up top like they own the joint."],
+  "reigningChamp": ["The champ's back, and hasn't it gone to their head.", "Reigning champion. Target firmly on the back.", "Last game's winner. Hasn't stopped mentioning it.", "The defending champ, strutting in like royalty.", None],
+  "freshGame": [None, None, "Clean slate. Old grudges still apply.", "All square. Enjoy the peace while it lasts.", "New game, same mob, same dodgy bids."],
+  "perfect": ["Still perfect. Bit of a show-off, really.", "Hasn't missed yet. I want the sleeves checked.", "Flawless. It's getting on everyone's nerves.", "Still perfect. Somebody cut that tall poppy down.", None],
+  "hotStreak": ["On an absolute tear. You little ripper.", "Can't miss. Going off like a frog in a sock.", "Red hot. The rest of you, take notes.", "Another one. This is getting out of hand.", None],
+  "coldStreak": ["Another miss. Colder than a Canberra winter.", "Missed again. Couldn't win a chook raffle right now.", None, None, "Can't buy a bid at the moment."],
   "bigRound": ["What a round. You little beauty.", "A monster round. Bit greedy, honestly.", "Huge. Cleaned up like a seagull at a chip shop.", "That's a ripper of a round.", "Massive haul. Leave some for the rest of us."],
-  "zeroSpecialist": ["Bid nothing, took nothing. Out for a duck, on purpose.", "Another zero. Doing nothing, and doing it beautifully.", "Zero again. Laziest points on the table.", "Called nothing, got nothing. Work smarter, hey.", "The zero merchant strikes again."],
-  "boldestBidder": ["Big bid. Having a real crack, this one.", "Bidding like it's somebody else's scorecard.", "No fear whatsoever. No plan either.", "Huge bid. Bold as brass, mate.", "Bids big, asks questions later."],
-  "winner": ["That's the game. Home and hosed.", "The winner. Too good on the night.", "Game over. You little ripper.", "It's all over. Somebody else can do the dishes.", "Winner. And never going to shut up about it."],
-  "lastPlace": ["Wooden spoon. Wear it with pride.", "Dead last. Your shout, mate.", "Last place. You're on esky duty next time.", "Finished last. Lovely person, though. Apparently.", "Last. Somebody has to make the rest look good."],
+  "zeroSpecialist": [None, "Another zero. Doing nothing, and doing it beautifully.", "Zero again. Laziest points on the table.", None, "The zero merchant strikes again."],
+  "boldestBidder": ["Big bid. Having a real crack, this one.", "Bidding like it's somebody else's scorecard.", None, "Huge bid. Bold as brass, mate.", None],
+  "winner": [None, "The winner. Too good on the night.", "Game over. You little ripper.", "It's all over. Somebody else can do the dishes.", "Winner. And never going to shut up about it."],
+  "lastPlace": [None, None, "Last place. You're on esky duty next time.", "Finished last. Lovely person, though. Apparently.", "Last. Somebody has to make the rest look good."],
  },
  3: {
   "leadChange": ["The throne just got jacked.", "New leader. The old one should be pissed.", "First place changed hands, no permission asked.", "Somebody stole the lead in broad daylight.", "First place has new, undeserving management."],
@@ -724,28 +732,29 @@ TAILS = {
 # Spicy pack. Written to AnnouncerSavage/ under the SAME filenames as
 # Spicy (tail_3_*, leadin_3_*): a target bundles one of the two folders,
 # never both, so the app's tier 3 resolves to whichever pack it ships
-# with. Kinds and variant counts must match tier 3 exactly (asserted in
-# main) because both packs share one manifest.
+# with. The two packs no longer share a shape: each describes itself in its
+# own pool.json (see pack_pool). None marks a line cut in the 2026-12-10
+# review, as in TAILS.
 TAILS_SAVAGE = {
-  "leadChange": ["New leader. The old one's bloody filthy.", "Lead's been nicked. Absolute dog act.", "New boss up top. Same crap attitude, probably.", "Top spot stolen. No apology, no shame.", "New leader. About time someone ended that rubbish reign."],
+  "leadChange": [None, "Lead's been nicked. Absolute dog act.", None, "Top spot stolen. No apology, no shame.", None],
   "nosedive": ["Bloody hell. What a trainwreck.", "Fell flat on their arse, that round.", "That was rubbish. Honestly, just rubbish.", "Stuffed it. Completely, spectacularly stuffed it.", "An absolute shocker. Burn the scorecard."],
-  "everybodyHit": ["Everybody hit. Well, bugger me.", "Not a single miss. Who the hell are you people?", "A clean sweep. I'm bloody stunned.", "All hits. Somebody's cheating, and I respect it.", "Everyone nailed it. Don't get cocky, you fluked it."],
+  "everybodyHit": [None, "Not a single miss. Who the hell are you people?", "A clean sweep. I'm bloody stunned.", "All hits. Somebody's cheating, and I respect it.", "Everyone nailed it. Don't get cocky, you fluked it."],
   "carnage": ["Bloody carnage. Somebody hose down the table.", "What a shambles. Piss-weak, the lot of you.", "The deck just kicked every arse at this table.", "A bloodbath. Not one of you covered in glory.", "Crap round, crap bids, crap everything."],
-  "tightRace": ["Tight as hell up top.", "Nothing in it. Somebody's about to choke.", "Bugger all between them. Hold your nerve.", "Close enough to make a grown adult sweat.", "It's anyone's game. Try not to stuff it."],
-  "kickoff": ["Righto. Let's see who stuffs it up first.", "Round one. Try not to be crap.", "Shuffle up. Somebody's getting embarrassed tonight.", "Cards are out. Bring your excuses, you'll need them.", "Here we go. No whinging, no mercy."],
-  "chasing": ["Coming for the lead, the cheeky bastard.", "Right up the leader's backside.", "Close enough to ruin somebody's whole night.", "One good round from stealing the bloody lot.", "Circling like a shark off Bondi."],
-  "trailing": ["Dead last. Bloody hopeless so far.", "Bottom of the ladder, and still digging.", "Last. Useful as a screen door on a submarine.", "The wooden spoon's got their name engraved already.", "Last place. Having an absolute mare."],
-  "leading": ["Out in front. Smug bastard.", "Top of the ladder, and loving themselves sick.", "Leading. And bloody insufferable about it.", "First, daylight second. Rub it in, why don't you.", "Running the show, and don't they know it."],
+  "tightRace": ["Tight as hell up top.", None, None, None, "It's anyone's game. Try not to stuff it."],
+  "kickoff": ["Righto. Let's see who stuffs it up first.", "Round one. Try not to be crap.", None, "Cards are out. Bring your excuses, you'll need them.", None],
+  "chasing": ["Coming for the lead, the cheeky bastard.", "Right up the leader's backside.", None, "One good round from stealing the bloody lot.", "Circling like a shark off Bondi."],
+  "trailing": ["Dead last. Bloody hopeless so far.", "Bottom of the ladder, and still digging.", "Last. Useful as a screen door on a submarine.", None, "Last place. Having an absolute mare."],
+  "leading": ["Out in front. Smug bastard.", None, "Leading. And bloody insufferable about it.", None, "Running the show, and don't they know it."],
   "reigningChamp": ["The champ's back. Somebody knock them off, please.", "Reigning champion. Hasn't shut up about it since.", "Defending the title. Everyone here wants your head.", "Last game's winner. Cocky as hell, too.", "The champ returns. Big head still fits through the door."],
-  "freshGame": ["Fresh scorepad. Somebody's about to bugger it up.", "New game. Same mob, same rubbish bids.", "Clean slate. Enjoy it, it won't last.", "Everyone's level. Shortest bloody peace in history.", "New game. Old grudges, fresh ammunition."],
-  "perfect": ["Still perfect. Lucky bastard.", "Hasn't missed. Check the sleeves, check the shoes.", "Flawless. And bloody annoying with it.", "Not one miss. Nobody's that good. Dodgy.", "Perfect so far. Don't worry, it'll end in tears."],
-  "hotStreak": ["Can't miss. Absolute bloody weapon.", "On a tear. The rest of you are stuffed.", "Red hot. Somebody stop this bastard.", "Another one. Taking the piss now.", "On fire. Hotter than a servo pie."],
+  "freshGame": ["Fresh scorepad. Somebody's about to bugger it up.", "New game. Same mob, same rubbish bids.", "Clean slate. Enjoy it, it won't last.", None, "New game. Old grudges, fresh ammunition."],
+  "perfect": ["Still perfect. Lucky bastard.", None, "Flawless. And bloody annoying with it.", "Not one miss. Nobody's that good. Dodgy.", None],
+  "hotStreak": [None, "On a tear. The rest of you are stuffed.", "Red hot. Somebody stop this bastard.", None, "On fire. Hotter than a servo pie."],
   "coldStreak": ["Another miss. Couldn't hit water from a boat.", "Missed again. Bloody hell, mate.", "Still missing. It's getting hard to watch.", "Another miss. Give the cards to somebody else.", "Missed again. Cold as a mother-in-law's kiss."],
   "bigRound": ["What a round. You bloody ripper.", "Huge. Greedy bastard took the lot.", "Massive. Kicked the table's arse, that hand.", "That round was a bloody mugging.", "Cleaned up. The rest of you got robbed blind."],
-  "zeroSpecialist": ["Another zero. Does bugger all, still gets paid.", "Bid nothing, took nothing. Lazy and proud.", "Zero again. Sneaky bastard.", "Did absolutely nothing. Bloody genius.", "Another zero. Hiding in plain sight, the coward."],
-  "boldestBidder": ["Massive bid. All guts, no bloody plan.", "Bidding like it's somebody else's money.", "Huge bid. Brave or reckless. Probably both.", "No fear, no shame, no chance.", "Big bid. Somebody loves themselves tonight."],
-  "winner": ["That's the game. Too bloody good.", "Winner. The rest of you got flogged.", "Game over. You bloody beauty.", "It's done. An absolute flogging. Go home, everyone.", "Winner. And a pain in the arse about it."],
-  "lastPlace": ["Dead last. A piss-weak effort, start to finish.", "Wooden spoon. Shove it somewhere safe.", "Finished last. Bugger. Your shout.", "Last place. Carried the whole table, backwards.", "Dead last. Don't quit your day job, mate."],
+  "zeroSpecialist": ["Another zero. Does bugger all, still gets paid.", "Bid nothing, took nothing. Lazy and proud.", "Zero again. Sneaky bastard.", "Did absolutely nothing. Bloody genius.", None],
+  "boldestBidder": [None, "Bidding like it's somebody else's money.", "Huge bid. Brave or reckless. Probably both.", None, None],
+  "winner": ["That's the game. Too bloody good.", "Winner. The rest of you got flogged.", "Game over. You bloody beauty.", "It's done. An absolute flogging. Go home, everyone.", None],
+  "lastPlace": ["Dead last. A piss-weak effort, start to finish.", None, None, "Last place. Carried the whole table, backwards.", "Dead last. Don't quit your day job, mate."],
 }
 LEADINS_SAVAGE = {
   "leaderTotal": ["Bossing the table with...", "Top of the bloody ladder with...", "Lording it over you lot with..."],
@@ -757,13 +766,13 @@ LEADINS_SAVAGE = {
   "bottomClimb": ["Back from the dead at...", "Finally pulls a finger out, up to...", "Drags their arse back up to..."],
   "bigRound": ["Goes absolutely bananas for...", "Mugs the whole table for...", "Helps themselves to a bloody..."],
   "nosedive": ["Stuffs it completely, dropping...", "Falls on their arse, losing...", "Flushes a painful..."],
-  "tiedAt": ["Nothing splits the buggers at...", "Deadlocked, and hating it, at...", "Stuck with each other at..."],
+  "tiedAt": [None, None, "Stuck with each other at..."],
   "mover": ["Charging up the ladder, up...", "Big mover, cheeky sod, up...", "Making a proper run, up..."],
   "winnerBy": ["Flogs the lot of you by...", "Smashes the table by...", "Rolls the whole field by..."],
   "leadStatic": ["Still up top. Still a smug bastard.", "No change up top. Weak chasing, honestly.", "Still leading. Somebody bloody do something."],
   "bottomStatic": ["Still dead last. It's a lifestyle now.", "Still on the bottom. Bugger all progress.", "Last again. Getting comfy down there."],
   "earlyGame": ["Early days. Pull your heads in.", "Long way to go. Nobody's won a damn thing.", "Too early for that attitude, mate."],
-  "lateGame": ["Business end. Time to pull your finger out.", "Running out of rounds. Panic accordingly.", "Getting late. Hold your nerve, or don't."],
+  "lateGame": ["Business end. Time to pull your finger out.", "Running out of rounds. Panic accordingly.", None],
 }
 
 def tts(voice_id, text, path):
@@ -874,12 +883,12 @@ LEADINS = {
   "bottomDeeper": ["Slides to the bottom at...", "Falls further, now at...", "Last place, down to..."],
   "bottomClimb": ["Climbing out, now at...", "The comeback begins, up to...", "Finding their footing at..."],
   "bigRound": ["Banks a massive...", "Goes off for...", "Cashes in for..."],
-  "nosedive": ["Drops...", "Gives back...", "Loses a painful..."],
+  "nosedive": ["Drops...", None, "Loses a painful..."],
   "tiedAt": ["Tied at...", "Deadlocked at...", "Dead even at..."],
   "mover": ["Round's big mover, up...", "Biggest gain this round, up...", "Jumping the most, up..."],
   "winnerBy": ["Wins it by...", "Takes the game by...", "Closes it out by..."],
   "leadStatic": ["Still on top. Steady as ever.", "No movement at the top this round.", "No challengers in sight."],
-  "bottomStatic": ["Holding steady at the bottom.", "Still finding their footing down there.", "Last place hasn't budged this round."],
+  "bottomStatic": ["Holding steady at the bottom.", None, "Last place hasn't budged this round."],
   "earlyGame": ["Early days. Plenty of game left.", "It's early, folks. Anything can happen.", "So much game still to play."],
   "lateGame": ["It's getting late. Every trick counts now.", "The finish line is in sight.", "Down to the final few rounds."],
  },
@@ -887,17 +896,17 @@ LEADINS = {
   "leaderTotal": ["Top of the ladder with...", "Sitting pretty on...", "Out in front with..."],
   "leadGrew": ["Stretching it out to...", "Rubbing it in, lead's now...", "The gap's blown out to..."],
   "leadShrank": ["Getting nervous, lead's down to...", "The buffer's shrunk to...", "Hanging on by just..."],
-  "leadNew": ["Pinches the lead with...", "Barges into first with...", "New leader, cheeky as you like, with..."],
-  "chase": ["Hot on their heels,", "Giving chase,", "Lurking in second,"],
-  "bottomDeeper": ["Digging a bigger hole at...", "Sliding further, now on...", "Deep in wooden spoon country at..."],
-  "bottomClimb": ["Signs of life, up to...", "Climbing off the canvas at...", "Having a crack, back up to..."],
+  "leadNew": ["Pinches the lead with...", "Barges into first with...", None],
+  "chase": ["Hot on their heels,", None, "Lurking in second,"],
+  "bottomDeeper": ["Digging a bigger hole at...", None, None],
+  "bottomClimb": ["Signs of life, up to...", None, None],
   "bigRound": ["Cleans up with...", "Helps themselves to...", "Pockets a tidy..."],
-  "nosedive": ["Has a shocker, dropping...", "Coughs up...", "Kindly hands back..."],
-  "tiedAt": ["All square at...", "Locked together on...", "Can't be split at..."],
+  "nosedive": [None, "Coughs up...", None],
+  "tiedAt": ["All square at...", None, None],
   "mover": ["Big mover, up...", "On the charge, up...", "Flying up the ladder, up..."],
-  "winnerBy": ["Wins it in a canter by...", "Home and hosed by...", "Takes the lot by..."],
+  "winnerBy": ["Wins it in a canter by...", None, "Takes the lot by..."],
   "leadStatic": ["Still up top. Getting comfy.", "No change at the top. Somebody have a go.", "Still leading. Still smug."],
-  "bottomStatic": ["Still last. Loyal to the wooden spoon.", "No movement down the bottom, sadly.", "Still propping up the ladder."],
+  "bottomStatic": [None, "No movement down the bottom, sadly.", "Still propping up the ladder."],
   "earlyGame": ["Early days. Nobody get ahead of themselves.", "Long way to go. Settle down.", "Too early to be mouthing off."],
   "lateGame": ["Business end now. No more mucking about.", "Not long to go. Every trick's a big one.", "Running out of rounds, people."],
  },
@@ -938,6 +947,8 @@ def jobs_for_voice():
     for style, kinds in TAILS.items():
         for kind, variants in kinds.items():
             for i, line in enumerate(variants):
+                if line is None:
+                    continue
                 jobs.append((f"tail_{style}_{kind}_{i}.mp3", line))
     # Numbers land after the lead-in's dramatic pause. Default delivery is
     # NATURAL ("One-eighty!"); the all-caps `numx_`/`backx_` variants are a
@@ -965,6 +976,8 @@ def jobs_for_voice():
     for tier, kinds in LEADINS.items():
         for kind, variants in kinds.items():
             for i, line in enumerate(variants):
+                if line is None:
+                    continue
                 jobs.append((f"leadin_{tier}_{kind}_{i}.mp3", line))
     for slug, spoken in COMMON:
         jobs.append((f"name_{slug}.mp3", f"{spoken}!"))
@@ -976,21 +989,48 @@ def jobs_for_voice():
         jobs.append((f"name_{slug}.mp3", f"{spoken}!"))
     return jobs
 
+# These words put a Savage line behind the "extra" switch in Settings: a
+# surviving Savage line that matches is switch-only, every other one is
+# always on. The release guard applies the same rule to the base captions.
+EXTRA_WORDS = re.compile(r"\b(bastards?|arses?|piss\S*|crap|finger out)\b", re.IGNORECASE)
+
 def savage_jobs():
     """The 13+ top tier's clips, named exactly like Spicy's."""
     jobs = []
     for kind, variants in TAILS_SAVAGE.items():
         for i, line in enumerate(variants):
+            if line is None:
+                continue
             jobs.append((f"tail_3_{kind}_{i}.mp3", line))
     for kind, variants in LEADINS_SAVAGE.items():
         for i, line in enumerate(variants):
+            if line is None:
+                continue
             jobs.append((f"leadin_3_{kind}_{i}.mp3", line))
     return jobs
 
-def main():
-    # Savage and Spicy share one manifest, so their shapes must agree.
-    assert {k: len(v) for k, v in TAILS_SAVAGE.items()} == {k: len(v) for k, v in TAILS[3].items()}
-    assert {k: len(v) for k, v in LEADINS_SAVAGE.items()} == {k: len(v) for k, v in LEADINS[3].items()}
+def alive(variants):
+    """Surviving variant indices of one kind, ascending (None = cut)."""
+    return [i for i, line in enumerate(variants) if line is not None]
+
+def pack_pool(tails, leadins, all_extra=False):
+    """pool.json for a third-tier pack: per kind, the always-on ("base") and
+    switch-only ("extra") surviving indices. all_extra puts every line behind
+    the switch (the 18+ Spicy pack); otherwise EXTRA_WORDS decides."""
+    def split(kinds):
+        out = {}
+        for kind, variants in kinds.items():
+            base, extra = [], []
+            for i in alive(variants):
+                (extra if all_extra or EXTRA_WORDS.search(variants[i]) else base).append(i)
+            out[kind] = {"base": base, "extra": extra}
+        return out
+    return {"tails": split(tails), "leadins": split(leadins)}
+
+def manifest_dict():
+    """The shared Announcer/manifest.json. Styles and lead-in tiers 1 and 2
+    list their surviving variant indices; the third tier lives in each
+    pack's own pool.json instead."""
     all_names = FAMILY + COMMON + EXPANSION + ENGLISH_MORE + GERMAN_NAMES
     slugs = [s for s, _ in all_names]
     assert len(slugs) == len(set(slugs)), "duplicate name slug"
@@ -998,15 +1038,19 @@ def main():
                **EXPANSION_ALIASES, **NAME_ALIASES_MORE}
     assert not set(aliases) & set(slugs), "alias key equals a name slug"
     assert all(v in set(slugs) for v in aliases.values()), "alias points at a slug with no clip"
-    manifest = {"voices": list(VOICES), "styles": {str(s): {k: len(v) for k, v in kinds.items()} for s, kinds in TAILS.items()},
-                "names": slugs,
-                "aliases": aliases,
-                "inarow": [2, 20], "perfect": [3, 20], "points": [40, 220], "zeros": [3, 10],
-                "num": [NUM_RANGE[0], NUM_RANGE[-1]], "back": [BACK_RANGE[0], BACK_RANGE[-1]],
-                "num1": [INT_RANGE[0], INT_RANGE[-1]], "back1": [BACK1_RANGE[0], BACK1_RANGE[-1]],
-                "ontop": [ONTOP_RANGE[0], ONTOP_RANGE[-1]], "basement": [BASEMENT_RANGE[0], BASEMENT_RANGE[-1]],
-                "round": [ROUND_RANGE[0], ROUND_RANGE[-1]],
-                "leadins": {str(t): {k: len(v) for k, v in kinds.items()} for t, kinds in LEADINS.items()}}
+    return {"voices": list(VOICES),
+            "styles": {str(s): {k: alive(v) for k, v in kinds.items()} for s, kinds in TAILS.items() if s != 3},
+            "names": slugs,
+            "aliases": aliases,
+            "inarow": [2, 20], "perfect": [3, 20], "points": [40, 220], "zeros": [3, 10],
+            "num": [NUM_RANGE[0], NUM_RANGE[-1]], "back": [BACK_RANGE[0], BACK_RANGE[-1]],
+            "num1": [INT_RANGE[0], INT_RANGE[-1]], "back1": [BACK1_RANGE[0], BACK1_RANGE[-1]],
+            "ontop": [ONTOP_RANGE[0], ONTOP_RANGE[-1]], "basement": [BASEMENT_RANGE[0], BASEMENT_RANGE[-1]],
+            "round": [ROUND_RANGE[0], ROUND_RANGE[-1]],
+            "leadins": {str(t): {k: alive(v) for k, v in kinds.items()} for t, kinds in LEADINS.items() if t != 3}}
+
+def main():
+    manifest = manifest_dict()
     # Staged runs mirror the repo layout under STAGE and never write into it.
     if STAGE:
         out_root = os.path.join(STAGE, "Announcer")
@@ -1018,6 +1062,11 @@ def main():
         os.makedirs(out_root, exist_ok=True)
         with open(os.path.join(out_root, "manifest.json"), "w") as f:
             json.dump(manifest, f, indent=1)
+        for folder, pool in ((out_savage, pack_pool(TAILS_SAVAGE, LEADINS_SAVAGE)),
+                             (out_spicy, pack_pool(TAILS[3], LEADINS[3], all_extra=True))):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, "pool.json"), "w") as f:
+                json.dump(pool, f, indent=1)
 
     def exists_ok(path):
         return os.path.exists(path) and os.path.getsize(path) > 1000

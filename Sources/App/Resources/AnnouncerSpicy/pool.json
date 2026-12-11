@@ -1,0 +1,324 @@
+{
+ "tails": {
+  "leadChange": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "nosedive": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "everybodyHit": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "carnage": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "tightRace": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "kickoff": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "chasing": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "trailing": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "leading": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "reigningChamp": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "freshGame": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "perfect": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "hotStreak": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "coldStreak": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "bigRound": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "zeroSpecialist": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "boldestBidder": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "winner": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "lastPlace": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ },
+ "leadins": {
+  "leaderTotal": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "leadGrew": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "leadShrank": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "leadNew": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "chase": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "bottomDeeper": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "bottomClimb": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "bigRound": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "nosedive": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "tiedAt": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "mover": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "winnerBy": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "leadStatic": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "bottomStatic": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "earlyGame": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  },
+  "lateGame": {
+   "base": [],
+   "extra": [
+    0,
+    1,
+    2
+   ]
+  }
+ }
+}
