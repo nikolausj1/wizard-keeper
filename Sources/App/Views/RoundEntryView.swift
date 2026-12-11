@@ -56,6 +56,12 @@ struct RoundEntryView: View {
                     }
                 }
             }
+            if game.status == .inProgress, let round,
+               round.phase != .complete, round.roundNumber == game.currentRoundNumber {
+                ToolbarItem(placement: .topBarTrailing) {
+                    GameFormatButton(game: game)
+                }
+            }
         }
         .sensoryFeedback(trigger: didConfirm) { _, _ in hapticsEnabled ? .success : nil }
         .alert("Dealer's Hook", isPresented: $showHookAlert) {
@@ -102,8 +108,8 @@ struct RoundEntryView: View {
         // still a single tap. See BiddingView/ResultsView's nil-aware
         // stepper wiring below.
         let entries = game.participants.map { RoundEntry(playerId: $0.playerId, bid: nil, tricksTaken: nil) }
-        let dealerId: UUID? = game.rulesSnapshot.dealerRotationEnabled && !game.participants.isEmpty
-            ? game.participants[(roundNumber - 1) % game.participants.count].playerId
+        let dealerId = game.rulesSnapshot.dealerRotationEnabled
+            ? game.dealer(forRound: roundNumber)?.playerId
             : nil
         let newRound = Round(roundNumber: roundNumber, phase: .bidding, entries: entries, dealerPlayerId: dealerId)
         newRound.game = game
@@ -113,21 +119,16 @@ struct RoundEntryView: View {
         modelContext.saveNow()
     }
 
-    /// Gates the "Confirm Bids" transition on the house "Dealer's Hook"
-    /// rule: if enabled and every bid is in, a total that exactly equals
-    /// the round number blocks the transition with a mandatory-fix alert
-    /// rather than proceeding.
-    private func confirmBids() {
-        guard let round else { return }
-        if game.rulesSnapshot.hookRuleEnabled {
-            let bids = round.entries.compactMap(\.bid)
-            let allIn = bids.count == round.entries.count
-            let total = bids.reduce(0, +)
-            if allIn && total == game.cards(forRound: round.roundNumber) {
-                showHookAlert = true
-                return
-            }
+    /// Validate the bids before committing either the rotation or the hand.
+    private func confirmBids(useEnteredOrder: Bool) {
+        guard let round, round.phase == .bidding else { return }
+        let bids = round.entries.compactMap(\.bid)
+        guard !bids.isEmpty, bids.count == round.entries.count else { return }
+        if game.rulesSnapshot.hookRuleEnabled, bids.reduce(0, +) == game.cards(forRound: round.roundNumber) {
+            showHookAlert = true
+            return
         }
+        game.confirmBidOrder(in: round, useEnteredOrder: useEnteredOrder)
         round.phase = .results
         modelContext.saveNow()
     }
@@ -173,7 +174,7 @@ private struct BiddingView: View {
     @Bindable var round: Round
     @Environment(\.modelContext) private var modelContext
     @ObservedObject private var themeManager = ThemeManager.shared
-    let onConfirm: () -> Void
+    let onConfirm: (_ useEnteredOrder: Bool) -> Void
 
     /// Cards dealt THIS round — never `round.roundNumber` directly (the two
     /// diverge on Oh Hell's down-slope schedule).
@@ -206,7 +207,7 @@ private struct BiddingView: View {
         // Round 1 is where the turn order gets LEARNED (from the entry
         // sequence), so there's no order to point "Bidding now" at yet —
         // a wrong hint is worse than none.
-        guard round.roundNumber > 1 else { return nil }
+        guard round.roundNumber > 1, dealer != nil else { return nil }
         for seatIndex in game.bidOrder(forRound: round.roundNumber) {
             guard game.participants.indices.contains(seatIndex) else { continue }
             let participant = game.participants[seatIndex]
@@ -216,39 +217,8 @@ private struct BiddingView: View {
         return nil
     }
 
-    /// Seat index of this round's dealer once `game.firstBidderSeat`
-    /// inference has fired — the last seat in `game.bidOrder(forRound:)`,
-    /// since bidding starts left of the dealer. `nil` pre-inference.
-    private var dealerSeatIndex: Int? {
-        guard game.firstBidderSeat != nil else { return nil }
-        // Round 1's dealer is whoever bids LAST — unknown until every
-        // round-1 bid is in, so no tag before then (a guessed dealer is
-        // worse than none — game-night rule).
-        if round.roundNumber == 1 && !game.bidOrderInferenceComplete { return nil }
-        return game.bidOrder(forRound: round.roundNumber).last
-    }
-
-    /// The dealer's display name for the header subtitle: the inferred
-    /// dealer when known, else the old toggle-driven `Round.dealerPlayerId`,
-    /// else nil (no dealer concept for this game yet).
-    private var currentDealerName: String? {
-        if let dealerSeatIndex, game.participants.indices.contains(dealerSeatIndex) {
-            return game.participants[dealerSeatIndex].displayNameSnapshot
-        }
-        // No positional guess before inference — see game-night feedback.
-        return nil
-    }
-
-    /// Whether `participant` deals this round: the inferred dealer (last
-    /// seat in bid order) once `game.firstBidderSeat` is known, otherwise
-    /// the old toggle-driven `Round.dealerPlayerId` — never both, so a row
-    /// never shows two dealer tags.
-    private func isDealer(_ participant: Participant) -> Bool {
-        if let dealerSeatIndex {
-            guard let seatIndex = game.participants.firstIndex(where: { $0.playerId == participant.playerId }) else { return false }
-            return seatIndex == dealerSeatIndex
-        }
-        return false  // never guess the dealer before round 1's first bid
+    private var dealer: Participant? {
+        game.dealer(forRound: round.roundNumber)
     }
 
     /// "Deal **N cards** each" with the count as the hero (20pt heavy),
@@ -267,8 +237,8 @@ private struct BiddingView: View {
             + Text(" card\(n == 1 ? "" : "s") each")
             .font(.system(size: dealSubtitleBaseSize, weight: .semibold))
             .foregroundStyle(.secondary)
-        if let currentDealerName {
-            text = text + Text(" · \(currentDealerName) deals")
+        if let dealer {
+            text = text + Text(" · \(dealer.displayNameSnapshot) deals")
                 .font(.system(size: dealSubtitleBaseSize, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
@@ -309,12 +279,8 @@ private struct BiddingView: View {
             .listRowSeparator(.hidden)
 
             Section {
-                // Round 2+ renders in `game.bidOrder(forRound:)` order — the
-                // physical table order inferred from round 1's entry
-                // sequence, rotated one seat per round. Round 1 itself stays
-                // FROZEN in seating order for the whole round: it's the
-                // round being used to learn the order, and rows must never
-                // jump under the scorer's fingers (game-night rule).
+                // Keep rows still while bids are entered. Later hands open in
+                // the order learned from previously confirmed bids.
                 ForEach(round.roundNumber == 1 ? Array(game.participants.indices) : game.bidOrder(forRound: round.roundNumber), id: \.self) { seatIndex in
                     if game.participants.indices.contains(seatIndex) {
                         let participant = game.participants[seatIndex]
@@ -326,7 +292,7 @@ private struct BiddingView: View {
                                     HStack(spacing: 6) {
                                         Text(participant.displayNameSnapshot)
                                             .font(.system(size: nameSize, weight: .bold))
-                                        if isDealer(participant) {
+                                        if dealer?.playerId == participant.playerId {
                                             DealerTag()
                                         }
                                     }
@@ -354,16 +320,16 @@ private struct BiddingView: View {
                                     plusEnabled: untouched || entry.bid! < range.upperBound,
                                     onMinus: {
                                         if untouched {
-                                            setBid(range.lowerBound, seatIndex: seatIndex, at: index)
+                                            setBid(range.lowerBound, forSeat: seatIndex)
                                         } else {
-                                            setBid(max(entry.bid! - 1, range.lowerBound), seatIndex: seatIndex, at: index)
+                                            setBid(max(entry.bid! - 1, range.lowerBound), forSeat: seatIndex)
                                         }
                                     },
                                     onPlus: {
                                         if untouched {
-                                            setBid(min(1, range.upperBound), seatIndex: seatIndex, at: index)
+                                            setBid(min(1, range.upperBound), forSeat: seatIndex)
                                         } else {
-                                            setBid(min(entry.bid! + 1, range.upperBound), seatIndex: seatIndex, at: index)
+                                            setBid(min(entry.bid! + 1, range.upperBound), forSeat: seatIndex)
                                         }
                                     }
                                 )
@@ -389,7 +355,22 @@ private struct BiddingView: View {
                 footerText
                     .font(.system(size: footerSize, weight: .semibold))
                     .foregroundStyle(Color.paperSecondary)
-                PrimaryActionButton(title: "Confirm Bids", isDisabled: !allBidsIn, action: onConfirm)
+                switch game.bidOrderCorrection(for: round) {
+                case .suggest(let seats):
+                    Text(enteredOrderNames(seats))
+                        .font(.footnote)
+                        .foregroundStyle(Color.paperSecondary)
+                    Button("Use Entered Order") { onConfirm(true) }
+                        .buttonStyle(.bordered)
+                        .accessibilityHint("Confirms bids and uses \(enteredOrderNames(seats)) for the rotation.")
+                case .automatic(let seats):
+                    Text("Confirming updates the order to \(enteredOrderNames(seats)).")
+                        .font(.footnote)
+                        .foregroundStyle(Color.paperSecondary)
+                case .none:
+                    EmptyView()
+                }
+                PrimaryActionButton(title: "Confirm Bids", isDisabled: !allBidsIn) { onConfirm(false) }
             }
             .padding(.horizontal)
             .padding(.top, 8)
@@ -412,25 +393,12 @@ private struct BiddingView: View {
             + Text(" tricks")
     }
 
-    private func setBid(_ value: Int, seatIndex: Int, at index: Int) {
-        var updated = round.entries
-        updated[index].bid = value
-        round.entries = updated
-        // Round 1's bid ENTRY SEQUENCE reveals the whole table's deal
-        // order — the scorer enters bids as players call them, so first
-        // entry = first bidder and last entry = dealer (game-night
-        // feedback: inferring only the first seat wasn't enough; the app's
-        // seating order rarely matches the physical table). Each seat is
-        // appended once; corrections never re-append. `firstBidderSeat`
-        // stays in sync for legacy call sites. saveNow() persists both.
-        if round.roundNumber == 1 {
-            if game.firstBidderSeat == nil {
-                game.firstBidderSeat = seatIndex
-            }
-            if !game.bidOrderSeats.contains(seatIndex) {
-                game.bidOrderSeats.append(seatIndex)
-            }
-        }
+    private func enteredOrderNames(_ seats: [Int]) -> String {
+        seats.map { game.participants[$0].displayNameSnapshot }.joined(separator: " → ")
+    }
+
+    private func setBid(_ value: Int, forSeat seat: Int) {
+        game.recordBid(value, forSeat: seat, in: round)
         modelContext.saveNow()
     }
 }
@@ -497,31 +465,8 @@ private struct ResultsView: View {
     @ScaledMetric(relativeTo: .subheadline) private var tricksSubtitleBaseSize: CGFloat = 17
     @ScaledMetric(relativeTo: .largeTitle) private var tricksSubtitleCountSize: CGFloat = 20
 
-    /// Whether `participant` deals this round: the inferred dealer (last
-    /// seat in bid order) once `game.firstBidderSeat` is known, otherwise
-    /// the old toggle-driven `Round.dealerPlayerId` — never both, so a row
-    /// never shows two dealer tags.
-    private func isDealer(_ participant: Participant) -> Bool {
-        if game.firstBidderSeat != nil {
-            let order = game.bidOrder(forRound: round.roundNumber)
-            guard let seatIndex = game.participants.firstIndex(where: { $0.playerId == participant.playerId }) else { return false }
-            return order.last == seatIndex
-        }
-        return false  // never guess the dealer before round 1's first bid
-    }
-
-    /// The dealer's display name for `tricksSubtitleText`: the inferred
-    /// dealer when known, else the old toggle-driven
-    /// `Round.dealerPlayerId`, else nil — same precedence as
-    /// `BiddingView.currentDealerName`.
-    private var currentDealerName: String? {
-        if game.firstBidderSeat != nil {
-            let order = game.bidOrder(forRound: round.roundNumber)
-            guard let dealerSeat = order.last, game.participants.indices.contains(dealerSeat) else { return nil }
-            return game.participants[dealerSeat].displayNameSnapshot
-        }
-        // No positional guess before inference — see game-night feedback.
-        return nil
+    private var dealer: Participant? {
+        game.dealer(forRound: round.roundNumber)
     }
 
     /// "Tricks must total **N**" with the round's trick count as the hero
@@ -539,8 +484,8 @@ private struct ResultsView: View {
             + Text("\(n)")
             .font(.system(size: tricksSubtitleCountSize, weight: .heavy))
             .foregroundStyle(.primary)
-        if let currentDealerName {
-            text = text + Text(" · \(currentDealerName) deals")
+        if let dealer {
+            text = text + Text(" · \(dealer.displayNameSnapshot) deals")
                 .font(.system(size: tricksSubtitleBaseSize, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
@@ -622,7 +567,7 @@ private struct ResultsView: View {
                                 // column out of alignment with every other
                                 // row.
                                 VStack(alignment: .leading, spacing: 2) {
-                                    if isDealer(participant) {
+                                    if dealer?.playerId == participant.playerId {
                                         DealerTag()
                                     }
                                     Text(participant.displayNameSnapshot)
@@ -756,19 +701,6 @@ private struct EditRoundView: View {
     @ScaledMetric(relativeTo: .subheadline) private var footerSize: CGFloat = 14.5
     @ScaledMetric(relativeTo: .caption) private var fieldLabelSize: CGFloat = 12
 
-    /// Whether `participant` deals this round: the inferred dealer (last
-    /// seat in bid order) once `game.firstBidderSeat` is known, otherwise
-    /// the old toggle-driven `Round.dealerPlayerId` — never both, so a row
-    /// never shows two dealer tags.
-    private func isDealer(_ participant: Participant) -> Bool {
-        if game.firstBidderSeat != nil {
-            let order = game.bidOrder(forRound: round.roundNumber)
-            guard let seatIndex = game.participants.firstIndex(where: { $0.playerId == participant.playerId }) else { return false }
-            return order.last == seatIndex
-        }
-        return false  // never guess the dealer before round 1's first bid
-    }
-
     var body: some View {
         List {
             Section {
@@ -837,7 +769,7 @@ private struct EditRoundView: View {
             // placement misaligns sibling chip/column layout.
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if isDealer(participant) {
+                    if game.dealer(forRound: round.roundNumber)?.playerId == participant.playerId {
                         DealerTag()
                     }
                     Text(participant.displayNameSnapshot)

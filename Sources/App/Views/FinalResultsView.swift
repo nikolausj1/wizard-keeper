@@ -313,20 +313,17 @@ struct FinalResultsView: View {
 
     private func rematch() {
         let freshRules = (try? AppSettings.fetchOrCreate(in: modelContext).makeRulesSnapshot()) ?? game.rulesSnapshot
-        // `game.totalRounds` can exceed the legal max for this roster if a
-        // player joined mid-game (the cap only ever grows to accommodate a
-        // bigger table, `totalRounds` itself isn't retroactively trimmed) —
-        // clamp to whatever the compiled-in variant's schedule allows for
-        // the carried-over participant count (under the freshly-fetched
-        // rules) before seeding the rematch.
+        // A custom countdown can have more hands than the standard game.
+        // Carry its deal sizes forward along with the seats.
+        let customDeals = game.dealScheduleForRematch(playerCount: game.participants.count)
         let schedule = AppGame.config.schedule(game.participants.count, freshRules.upAndDownSchedule ?? true)
         let maxRounds = schedule.isEmpty ? game.totalRounds : schedule.count
-        let clampedRounds = min(game.totalRounds, maxRounds)
         let newGame = Game(
             participants: game.participants,
-            totalRounds: clampedRounds,
+            totalRounds: customDeals?.count ?? max(1, min(game.totalRounds, maxRounds)),
             rulesSnapshot: freshRules
         )
+        newGame.dealSchedule = customDeals
         modelContext.insert(newGame)
         modelContext.saveNow()
         rematchGame = newGame

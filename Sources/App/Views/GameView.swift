@@ -67,20 +67,8 @@ struct GameView: View {
         completedRounds.last?.roundNumber
     }
 
-    /// Whose deal it is this round — the inferred dealer (last seat in
-    /// `game.bidOrder(forRound:)`) once `game.firstBidderSeat` is known,
-    /// and nothing before that: no positional guessing (game-night
-    /// feedback — a guessed dealer is worse than none).
     private var dealerName: String? {
-        let n = game.currentRoundNumber
-        // No guessing (game-night feedback): round 1's dealer is whoever
-        // bids LAST, so nothing shows until the whole entry sequence is in.
-        if n == 1 && !game.bidOrderInferenceComplete { return nil }
-        if game.firstBidderSeat != nil {
-            guard let dealerSeat = game.bidOrder(forRound: n).last, game.participants.indices.contains(dealerSeat) else { return nil }
-            return game.participants[dealerSeat].displayNameSnapshot
-        }
-        return nil
+        game.dealer(forRound: game.currentRoundNumber)?.displayNameSnapshot
     }
 
     /// What the Trends section actually shows: pregame framing before
@@ -125,7 +113,12 @@ struct GameView: View {
     private var inProgressBody: some View {
         List {
             Section {
-                ScreenHeader(eyebrow: nil, title: "Scoreboard", subtitle: "After Round \(completedRoundCount) of \(game.totalRounds)")
+                VStack(alignment: .leading, spacing: 0) {
+                    ScreenHeader(eyebrow: nil, title: "Scoreboard",
+                                 subtitle: scoreboardRoundSummary(completed: completedRoundCount, total: game.totalRounds))
+                    GameFormatButton(game: game)
+                        .padding(.horizontal, 4)
+                }
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)

@@ -19,6 +19,8 @@ xattr -cr Sources && cp Tests/SmokeTest.swift /tmp/main.swift \
 
 ## Scoring (standard Wizard)
 
-Hit your bid exactly: **+20, plus +10 per trick bid**. Miss: **−10 per trick over or under**. Rounds run 1..R cards with R = 60 ÷ players (3→20, 4→15, 5→12, 6→10). House-rule variants are Settings toggles, snapshotted per game.
+Hit your bid exactly: **+20, plus +10 per trick bid**. Miss: **−10 per trick over or under**. The standard game increases the deal from one card to 60 ÷ players (3→20, 4→15, 5→12, 6→10). House-rule variants are Settings toggles, snapshotted per game.
+
+During a game, use **Change Game Format** on the scoreboard or hand-entry screen to choose the top deal. You can finish at that hand or count down to one card. The preview shows the remaining deals before you save. A hand already underway keeps its cards and bids.
 
 See `Wizard Keeper PRD.md` for the full product spec.

@@ -31,8 +31,7 @@ struct RoundEntry: Codable {
 /// so there is exactly one source of truth for scoring math.
 @Model
 final class Round {
-    /// Number of cards dealt this round. Ranges 1...totalRounds for the
-    /// owning game.
+    /// One-based hand number in the owning game's schedule.
     var roundNumber: Int
 
     /// Backing storage for `phase`.
@@ -40,6 +39,14 @@ final class Round {
 
     /// Per-player bid/tricks data for this round.
     var entries: [RoundEntry]
+
+    /// First bid per player, in entry order. Editing a bid never changes
+    /// its position. Both order fields are optional for pre-existing stores.
+    var observedBidOrder: [Int]?
+
+    /// Bidding order accepted for this hand. Future hands rotate from
+    /// here, so a later correction never rewrites this hand's dealer.
+    var confirmedBidOrder: [Int]?
 
     /// Inverse of `Game.rounds`.
     var game: Game?

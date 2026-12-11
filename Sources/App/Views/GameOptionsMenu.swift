@@ -1,6 +1,239 @@
 import SwiftUI
 import SwiftData
 
+func scoreboardRoundSummary(completed: Int, total: Int) -> String {
+    let remaining = max(0, total - completed)
+    return "After Round \(completed) of \(total) · \(remaining) hand\(remaining == 1 ? "" : "s") left"
+}
+
+struct GameFormatButton: View {
+    let game: Game
+    @State private var showingFormat = false
+
+    var body: some View {
+        Button {
+            showingFormat = true
+        } label: {
+            Label("Change Game Format", systemImage: "slider.horizontal.3")
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.espressoInk)
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("changeGameFormat")
+        .sheet(isPresented: $showingFormat) {
+            GameFormatSheet(game: game)
+        }
+    }
+}
+
+private struct GameFormatSheet: View {
+    let game: Game
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var themeManager = ThemeManager.shared
+    @State private var peak: Int
+    @State private var ending: GameFormatEnding?
+    @State private var saveError: String?
+
+    private var cardAccent: Color {
+        colorScheme == .dark ? .white : Color(red: 0.12, green: 0.27, blue: 0.20)
+    }
+
+    private var navigationInk: Color {
+        themeManager.theme.palette.navBarScheme == .dark ? .white : .primary
+    }
+
+    init(game: Game) {
+        self.game = game
+        let peak = game.currentFormatPeak
+        let ending = game.currentFormatEnding
+        let matchesSaved = game.formatPreview(peak: peak, ending: ending).deals == game.savedFormatPreview.deals
+        _peak = State(initialValue: peak)
+        _ending = State(initialValue: matchesSaved ? ending : nil)
+    }
+
+    var body: some View {
+        let saved = game.savedFormatPreview
+        let preview = ending.map { game.formatPreview(peak: peak, ending: $0) } ?? saved
+        let inPlay = preview.remainingDeals.dropLast(preview.futureDeals.count)
+        let completedCount = game.orderedRounds.filter { $0.phase == .complete }.count
+
+        NavigationStack {
+            List {
+                Section {
+                    Picker("Top hand", selection: $peak) {
+                        ForEach(Array(game.formatPeakRange), id: \.self) { cards in
+                            Text(cardCount(cards)).tag(cards)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(cardAccent)
+                    .accessibilityIdentifier("formatPeak")
+                    .onChange(of: peak) { _, _ in
+                        if ending == nil { ending = game.currentFormatEnding }
+                    }
+                } footer: {
+                    Group {
+                        if let anchor = game.formatAnchorCards {
+                            if game.formatHandInProgress {
+                                Text("The \(anchor)-card hand is in play. Changes start after it.")
+                            } else {
+                                Text("The last hand was \(cardCount(anchor)) per player.")
+                            }
+                        } else {
+                            Text("Choose how many cards each player gets at the top.")
+                        }
+                    }
+                    .foregroundStyle(Color.paperSecondary)
+                }
+                .listRowBackground(Color.cardSurface)
+
+                Section {
+                    endingChoice(.stopAtTop, title: "End at the top", icon: "flag.checkered", id: "formatStopAtTop")
+                    endingChoice(.backDown, title: "Go back down to 1", icon: "arrow.down.right", id: "formatBackDown")
+                    if game.formatAnchorCards != nil {
+                        Button("Go back down now") {
+                            peak = game.formatPeakRange.lowerBound
+                            ending = .backDown
+                        }
+                        .foregroundStyle(cardAccent)
+                        .accessibilityIdentifier("formatTurnNow")
+                    }
+                } header: {
+                    Text("After the top hand")
+                        .foregroundStyle(Color.paperSecondary)
+                } footer: {
+                    if ending == nil, let lastDeal = saved.deals.last {
+                        Text("Your current plan ends with \(cardCount(lastDeal)). Choose an ending to change it.")
+                            .foregroundStyle(Color.paperSecondary)
+                    }
+                }
+                .listRowBackground(Color.cardSurface)
+
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(handCount(preview.remainingDeals.count) + " left")
+                            .font(.title2.weight(.bold))
+                            .accessibilityIdentifier("formatHandsLeft")
+                        if inPlay.count == 1, let cards = inPlay.first {
+                            Text("Includes the \(cards)-card hand in play.")
+                                .font(.subheadline.weight(.semibold))
+                        } else if inPlay.count > 1 {
+                            Text("Includes previously dealt hands: " + inPlay.map(String.init).joined(separator: ", ") + " cards.")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        if !preview.futureDeals.isEmpty {
+                            Text("Upcoming deals per player")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text(preview.futureDeals.map(String.init).joined(separator: " → "))
+                                .font(.body.monospacedDigit().weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel("Cards per player: " + preview.futureDeals.map(String.init).joined(separator: ", "))
+                                .accessibilityIdentifier("formatUpcomingDeals")
+                        } else if preview.endsImmediately {
+                            Text("Finish the game with the scores already recorded.")
+                                .font(.subheadline)
+                        } else {
+                            Text(inPlay.count == 1
+                                 ? "This is the final hand. Score it to finish the game."
+                                 : "Score the dealt hands to finish the game.")
+                                .font(.subheadline)
+                        }
+                    }
+                    .padding(.vertical, 5)
+                } header: {
+                    Text("Preview")
+                        .foregroundStyle(Color.paperSecondary)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(handCount(completedCount)) scored · \(handCount(preview.deals.count)) total")
+                        if preview.deals != saved.deals {
+                            Text("Your current plan has \(handCount(saved.remainingDeals.count)) left.")
+                        }
+                    }
+                    .foregroundStyle(Color.paperSecondary)
+                }
+                .listRowBackground(Color.cardSurface)
+            }
+            .listStyle(.insetGrouped)
+            .paperBackground()
+            .navigationTitle("Game Format")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.paperBase, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(themeManager.theme.palette.navBarScheme, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .tint(navigationInk)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(preview.endsImmediately ? "Finish Game" : "Save", action: save)
+                        .tint(navigationInk)
+                        .disabled(ending == nil || preview.deals == saved.deals)
+                        .accessibilityIdentifier("formatSave")
+                }
+            }
+            .alert("Couldn’t save the game format", isPresented: Binding(
+                get: { saveError != nil }, set: { if !$0 { saveError = nil } }
+            )) {
+                Button("OK") { saveError = nil }
+            } message: { Text(saveError ?? "") }
+        }
+        .presentationDragIndicator(.visible)
+    }
+
+    private func endingChoice(_ choice: GameFormatEnding, title: String, icon: String, id: String) -> some View {
+        Button {
+            ending = choice
+        } label: {
+            HStack {
+                Label(title, systemImage: icon)
+                    .tint(cardAccent)
+                Spacer()
+                if ending == choice {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.bold)
+                        .foregroundStyle(cardAccent)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(ending == choice ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    private func handCount(_ count: Int) -> String {
+        "\(count) hand\(count == 1 ? "" : "s")"
+    }
+
+    private func cardCount(_ count: Int) -> String {
+        "\(count) card\(count == 1 ? "" : "s")"
+    }
+
+    private func save() {
+        guard let ending else { return }
+        do {
+            var applied = false
+            try modelContext.transaction {
+                applied = game.applyFormat(peak: peak, ending: ending)
+            }
+            if applied {
+                dismiss()
+            } else {
+                saveError = "The game changed. Reopen the format to review the current hand."
+            }
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+}
+
 /// Toolbar "Game Options" menu (ellipsis.circle), shown on both `GameView`
 /// (iPhone) and `ScorepadGridView` (iPad) toolbars, placed before the
 /// existing Undo toolbar item. Both host views only render this toolbar
@@ -26,19 +259,16 @@ struct GameOptionsMenu: View {
         game.orderedRounds.filter { $0.phase == .complete }.count
     }
 
-    /// Lower bound for the length editor: rounds already played can't be
-    /// un-played, and a round currently mid-entry (bidding/results) can
-    /// still be finished but not skipped, so the floor is whichever of
-    /// "rounds completed" or "the round in progress" is higher.
+    /// Reopening a prior round can leave two started hands. Both stay
+    /// on the schedule when the table shortens the game.
     private var minRoundCount: Int {
-        max(completedRoundCount, game.currentRoundNumber)
+        max(game.orderedRounds.last?.roundNumber ?? 0, game.currentRoundNumber)
     }
 
-    /// Upper bound: the compiled-in variant's schedule length for the
-    /// game's *current* seating (via `AppGame.config.schedule`, honoring
-    /// this game's frozen `upAndDownSchedule` rule), which can be higher
-    /// than `game.totalRounds` if a player has since joined.
+    /// The length control can truncate or restore hands from the game's
+    /// existing schedule. Changing the top itself uses the format editor.
     private var maxRoundCount: Int {
+        if let schedule = game.dealSchedule { return schedule.count }
         let schedule = AppGame.config.schedule(game.participants.count, game.rulesSnapshot.upAndDownSchedule ?? true)
         return schedule.isEmpty ? game.totalRounds : schedule.count
     }
@@ -47,10 +277,6 @@ struct GameOptionsMenu: View {
     /// every possible round has already been played).
     private var canAdjustLength: Bool {
         minRoundCount < maxRoundCount
-    }
-
-    private var canAddPlayer: Bool {
-        game.participants.count < WizardEngine.maxPlayers
     }
 
     var body: some View {
@@ -67,7 +293,7 @@ struct GameOptionsMenu: View {
             } label: {
                 Label("Add Player…", systemImage: "person.badge.plus")
             }
-            .disabled(!canAddPlayer)
+            .disabled(!game.canAddParticipant)
 
             Button(role: .destructive) {
                 showEndGameConfirm = true
@@ -260,7 +486,7 @@ private struct AddPlayerToGameSheet: View {
             List {
                 Section {
                     ScreenHeader(eyebrow: nil, title: "Add Player", subtitle: nil)
-                    Text("Joins at 0 points — bidding from the next round.")
+                    Text("Joins at 0 points. Upcoming deals will fit the new player count.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -320,26 +546,9 @@ private struct AddPlayerToGameSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    /// Seats `player` into the live game: appends their `Participant`
-    /// snapshot, backfills a blank entry into every round still in
-    /// `.bidding` (so they can be scored starting the current round if
-    /// bidding hasn't closed yet), saves, and dismisses. Deliberately
-    /// excludes `.results` rounds — bidding is already closed there, so a
-    /// backfilled entry could never receive a bid and would linger as a
-    /// phantom "0 bid, 0 tricks" hit once the round completes.
     private func seat(_ player: Player) {
-        guard game.participants.count < WizardEngine.maxPlayers,
-              !seatedPlayerIds.contains(player.id) else { return }
-
         let participant = Participant(playerId: player.id, displayNameSnapshot: player.name, colorIdSnapshot: player.colorId)
-        game.participants.append(participant)
-
-        for round in game.rounds where round.phase == .bidding {
-            var updated = round.entries
-            updated.append(RoundEntry(playerId: player.id, bid: nil, tricksTaken: nil))
-            round.entries = updated
-        }
-
+        guard game.addParticipant(participant) else { return }
         modelContext.saveNow()
         dismiss()
     }

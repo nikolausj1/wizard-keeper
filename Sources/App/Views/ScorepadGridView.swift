@@ -136,23 +136,8 @@ struct ScorepadGridView: View {
         game.orderedRounds.last { $0.phase == .complete }?.roundNumber
     }
 
-    /// Whose deal it is this round. Prefers the inferred dealer (the last
-    /// seat in `game.bidOrder(forRound:)`, once `game.firstBidderSeat` is
-    /// known) for parity with `RoundEntryView`'s dealer callouts and
-    /// `GameView`'s identical iPhone helper. Falls back to the old
-    /// toggle-driven formula — the same one `RoundEntryView.ensureRound`
-    /// seeds `Round.dealerPlayerId` with — since the current round may not
-    /// be created yet.
     private var dealerName: String? {
-        let n = game.currentRoundNumber
-        // No guessing (game-night feedback): round 1's dealer is whoever
-        // bids LAST, so nothing shows until the whole entry sequence is in.
-        if n == 1 && !game.bidOrderInferenceComplete { return nil }
-        if game.firstBidderSeat != nil {
-            guard let dealerSeat = game.bidOrder(forRound: n).last, participants.indices.contains(dealerSeat) else { return nil }
-            return participants[dealerSeat].displayNameSnapshot
-        }
-        return nil
+        game.dealer(forRound: game.currentRoundNumber)?.displayNameSnapshot
     }
 
     /// One `RoundRow` per round number 1...totalRounds, built by walking
@@ -270,10 +255,13 @@ struct ScorepadGridView: View {
                     ScreenHeader(
                         eyebrow: nil,
                         title: "Scoreboard",
-                        subtitle: "After Round \(completedRoundCount) of \(game.totalRounds)",
+                        subtitle: scoreboardRoundSummary(completed: completedRoundCount, total: game.totalRounds),
                         titleSize: 34
                     )
                     .padding(.horizontal, outerHPadding)
+
+                    GameFormatButton(game: game)
+                        .padding(.horizontal, outerHPadding)
 
                     VStack(spacing: 0) {
                         ForEach(Array(standings.enumerated()), id: \.element.id) { index, standing in

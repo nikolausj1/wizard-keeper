@@ -10,6 +10,26 @@ enum GameStatus: String, Codable {
     case completed
 }
 
+enum BidOrderCorrection: Equatable {
+    case none
+    case suggest([Int])
+    case automatic([Int])
+}
+
+enum GameFormatEnding: String, CaseIterable {
+    case stopAtTop, backDown
+}
+
+struct GameFormatPreview {
+    let deals: [Int]
+    /// Unscored hands, including any hand already dealt.
+    let remainingDeals: [Int]
+    /// Hands that have yet to be dealt.
+    let futureDeals: [Int]
+
+    var endsImmediately: Bool { remainingDeals.isEmpty }
+}
+
 /// A snapshot of a player's identity at the moment they were seated in a
 /// game.
 ///
@@ -100,9 +120,12 @@ final class Game {
     /// past games survive player renames/deletions.
     var participants: [Participant]
 
-    /// Total number of rounds this game will play, fixed at creation via
-    /// `WizardEngine.totalRounds(playerCount:)` (or a custom override).
+    /// Number of hands in play. Shorten Game can truncate the deal schedule.
     var totalRounds: Int
+
+    /// Cards per hand after a format change. Older saves use the variant
+    /// schedule until their first edit. Optional for lightweight migration.
+    var dealSchedule: [Int]?
 
     /// Frozen copy of the rule toggles in effect when the game began.
     var rulesSnapshot: RulesSnapshot
@@ -117,27 +140,12 @@ final class Game {
     /// represent ties.
     var winnerPlayerIds: [UUID]
 
-    /// Seat index (into `participants`) of the round-1 first bidder,
-    /// inferred from the first bid interaction; `nil` until observed.
-    ///
-    /// The scorekeeper doesn't necessarily arrange seating to match deal
-    /// order, so this is inferred rather than assumed: Wizard bids start
-    /// left of the dealer and the dealer bids last, so whichever seat's
-    /// stepper is tapped first in round 1 is the first bidder, and every
-    /// later round's first bidder rotates one seat from there. See
-    /// `bidOrder(forRound:)`.
+    /// First seat tapped in round one. Older games may have just this
+    /// initial seat and no record of the rest of the table order.
     var firstBidderSeat: Int?
 
-    /// Seat indices (into `participants`) in the order their round-1 bids
-    /// were ENTERED — the full physical table order, not just the first
-    /// bidder. The scorer enters bids as players call them, so the entry
-    /// sequence IS the deal rotation: first entry = round 1's first bidder,
-    /// last entry = round 1's dealer. Appended once per seat during round-1
-    /// bidding (corrections never re-append); every later round's row order
-    /// and dealer rotate through this sequence. Empty on games recorded
-    /// before this field existed — `bidOrder(forRound:)` falls back to the
-    /// old single-seat `firstBidderSeat` rotation for those. Additive
-    /// field: defaults to `[]` so existing stores migrate unchanged.
+    /// Captured round-one order. Also supplies the initial rotation for
+    /// games saved before per-round order tracking was introduced.
     var bidOrderSeats: [Int] = []
 
     /// The current lifecycle status of this game.
@@ -172,17 +180,146 @@ final class Game {
         self.bidOrderSeats = bidOrderSeats
     }
 
-    /// Cards dealt in round `n` (1-based) under the compiled-in variant's
-    /// schedule. In Wizard this equals the round number; in Oh Hell the
-    /// schedule goes up AND down (1...max...1), so round number and card
-    /// count diverge on the down-slope — every "Deal N cards" display and
-    /// bid/trick cap must use THIS, never `roundNumber` directly. Falls
-    /// back to `n` if the schedule is shorter than the game (legacy games,
-    /// mid-game player changes).
+    /// The one-based hand number always advances, even on a countdown.
     func cards(forRound n: Int) -> Int {
-        let schedule = AppGame.config.schedule(participants.count, rulesSnapshot.upAndDownSchedule ?? true)
+        let schedule = dealSchedule ?? defaultDealSchedule
         guard n >= 1, n <= schedule.count else { return n }
         return schedule[n - 1]
+    }
+
+    private var defaultDealSchedule: [Int] {
+        AppGame.config.schedule(participants.count, rulesSnapshot.upAndDownSchedule ?? true)
+    }
+
+    private func maximumDeal(for playerCount: Int) -> Int {
+        AppGame.config.schedule(playerCount, false).max() ?? 0
+    }
+
+    private var lastDealtRound: Int {
+        rounds.map(\.roundNumber).max() ?? 0
+    }
+
+    var formatAnchorCards: Int? {
+        let number = lastDealtRound
+        return number > 0 ? cards(forRound: number) : nil
+    }
+
+    var formatHandInProgress: Bool { rounds.contains { $0.phase != .complete } }
+
+    // If a hand already dealt exceeds the new roster's capacity, it may
+    // still be the top. The first future deal must fit the current roster.
+    var formatPeakRange: ClosedRange<Int> {
+        let lower = max(1, formatAnchorCards ?? 1)
+        return lower...max(lower, maximumDeal(for: participants.count))
+    }
+
+    /// Include old games whose stored length outgrew their variant schedule
+    /// after a player joined. Their existing cards(forRound:) fallback was n.
+    private var fullDealSchedule: [Int] {
+        let schedule = dealSchedule ?? defaultDealSchedule
+        let required = max(totalRounds, lastDealtRound)
+        guard required > schedule.count else { return schedule }
+        return schedule + Array((schedule.count + 1)...required)
+    }
+
+    private var editableDealSequence: ArraySlice<Int> {
+        fullDealSchedule.prefix(max(0, totalRounds)).dropFirst(max(0, lastDealtRound - 1))
+    }
+
+    var currentFormatPeak: Int {
+        let range = formatPeakRange
+        return min(max(editableDealSequence.max() ?? range.lowerBound, range.lowerBound), range.upperBound)
+    }
+
+    var currentFormatEnding: GameFormatEnding {
+        let sequence = editableDealSequence
+        return zip(sequence, sequence.dropFirst()).contains { $0 > $1 } ? .backDown : .stopAtTop
+    }
+
+    var savedFormatPreview: GameFormatPreview {
+        preview(for: Array(fullDealSchedule.prefix(totalRounds)))
+    }
+
+    private func preview(for deals: [Int]) -> GameFormatPreview {
+        let future = Array(deals.dropFirst(lastDealtRound))
+        let unfinished = orderedRounds.filter { $0.phase != .complete }.map { cards(forRound: $0.roundNumber) }
+        return GameFormatPreview(deals: deals, remainingDeals: unfinished + future, futureDeals: future)
+    }
+
+    func formatPreview(peak: Int, ending: GameFormatEnding) -> GameFormatPreview {
+        let protected = fullDealSchedule.prefix(lastDealtRound)
+        let anchor = protected.last ?? 0
+        let range = formatPeakRange
+        let top = min(max(peak, range.lowerBound), range.upperBound)
+        var future = anchor < top ? Array((anchor + 1)...top) : []
+        if ending == .backDown {
+            let firstDown = min(top - 1, maximumDeal(for: participants.count))
+            if firstDown > 0 { future.append(contentsOf: (1...firstDown).reversed()) }
+        }
+        return preview(for: Array(protected) + future)
+    }
+
+    /// Recompute against live game state on Save. Choosing a completed
+    /// hand as the final hand goes through the normal winner calculation.
+    @discardableResult
+    func applyFormat(peak: Int, ending: GameFormatEnding) -> Bool {
+        guard status == .inProgress, formatPeakRange.contains(peak) else { return false }
+        let plan = formatPreview(peak: peak, ending: ending)
+        if plan.deals != Array(fullDealSchedule.prefix(totalRounds)) {
+            dealSchedule = plan.deals
+            totalRounds = plan.deals.count
+        }
+        if plan.endsImmediately { complete() }
+        return true
+    }
+
+    /// Preserve the peak just once when an oversized middle section is
+    /// cut out (e.g. 11, 12, 13, 12, 11 becomes 11, 12, 11).
+    private func fittingDeals(_ deals: ArraySlice<Int>, after previous: Int? = nil, limit: Int) -> [Int] {
+        var result: [Int] = []
+        for deal in deals where deal <= limit && deal > 0 && deal != (result.last ?? previous) {
+            result.append(deal)
+        }
+        return result
+    }
+
+    func dealScheduleForRematch(playerCount: Int) -> [Int]? {
+        guard let dealSchedule, totalRounds > 0 else { return nil }
+        let deals = fittingDeals(dealSchedule.prefix(totalRounds), limit: maximumDeal(for: playerCount))
+        return deals.isEmpty ? nil : deals
+    }
+
+    var canAddParticipant: Bool {
+        guard status == .inProgress, participants.count < WizardEngine.maxPlayers else { return false }
+        let limit = maximumDeal(for: participants.count + 1)
+        if rounds.contains(where: { $0.phase == .bidding && cards(forRound: $0.roundNumber) <= limit }) {
+            return true
+        }
+        let future = fullDealSchedule.prefix(totalRounds).dropFirst(lastDealtRound)
+        return !fittingDeals(future, after: formatAnchorCards, limit: limit).isEmpty
+    }
+
+    /// Snapshot the previous table's deal sizes before changing the roster.
+    /// A new player can join bidding on the current deal only if it fits.
+    @discardableResult
+    func addParticipant(_ participant: Participant) -> Bool {
+        guard canAddParticipant, !participants.contains(where: { $0.playerId == participant.playerId }) else { return false }
+        let limit = maximumDeal(for: participants.count + 1)
+        let schedule = fullDealSchedule
+        let protected = schedule.prefix(lastDealtRound)
+        let planned = schedule.prefix(totalRounds).dropFirst(protected.count)
+        let remaining = fittingDeals(planned, after: protected.last, limit: limit)
+        let capacity = fittingDeals(schedule.dropFirst(protected.count), after: protected.last, limit: limit)
+        let updated = Array(protected) + capacity
+        participants.append(participant)
+        if dealSchedule != nil || updated != defaultDealSchedule {
+            dealSchedule = updated
+        }
+        totalRounds = protected.count + remaining.count
+        for round in rounds where round.phase == .bidding && cards(forRound: round.roundNumber) <= limit {
+            round.entries.append(RoundEntry(playerId: participant.playerId, bid: nil, tricksTaken: nil))
+        }
+        return true
     }
 
     /// Rounds sorted by `roundNumber`. SwiftData relationship arrays have
@@ -222,45 +359,142 @@ final class Game {
         return min(next, totalRounds)
     }
 
-    /// Seat indices (into `participants`) in bidding order for round `n`.
-    ///
-    /// Pre-inference (`firstBidderSeat == nil`) this is just seating order —
-    /// `Array(participants.indices)` — so screens render top-to-bottom by
-    /// seat until a first bid interaction pins down where bidding actually
-    /// starts. Once known, the order rotates one seat per round starting
-    /// from `firstBidderSeat`, wrapping around the table. The LAST index in
-    /// the returned order is that round's dealer (bidding starts left of
-    /// the dealer, so the dealer bids last).
-    func bidOrder(forRound n: Int) -> [Int] {
-        let count = participants.count
-        guard count > 0 else { return [] }
-
-        // Full physical order (bidOrderSeats): usable once every seat has
-        // been observed, OR from round 2 on regardless — round 1 can't be
-        // confirmed without every bid, so a shorter list past round 1 only
-        // means players were added mid-game; they're appended at the end.
-        if !bidOrderSeats.isEmpty, bidOrderSeats.count >= count || n > 1 {
-            var base = bidOrderSeats.filter { participants.indices.contains($0) }
-            for seat in participants.indices where !base.contains(seat) {
-                base.append(seat)
+    /// Commits a bid and records the seat on its first entry, including a
+    /// zero. A pre-existing bid in a legacy hand has no recoverable entry
+    /// time, so correcting its value must never add it to the observation.
+    func recordBid(_ value: Int, forSeat seat: Int, in round: Round) {
+        guard round.phase == .bidding, participants.indices.contains(seat),
+              let index = round.entries.firstIndex(where: { $0.playerId == participants[seat].playerId }) else { return }
+        if round.entries[index].bid == nil {
+            var order = round.observedBidOrder ?? (round.roundNumber == 1 ? bidOrderSeats : [])
+            if round.roundNumber == 1 {
+                let previousBids = round.entries.filter { $0.bid != nil }
+                if previousBids.isEmpty {
+                    firstBidderSeat = seat
+                } else if order.isEmpty, previousBids.count == 1, let firstBidderSeat,
+                          participants.indices.contains(firstBidderSeat),
+                          previousBids[0].playerId == participants[firstBidderSeat].playerId {
+                    // Upgrade after the first bid in an older game.
+                    order = [firstBidderSeat]
+                }
+                // Never promote a suffix from a partially entered legacy
+                // hand into the initial rotation for the entire game.
+                if order.count == previousBids.count { bidOrderSeats = order + [seat] }
             }
-            let start = (n - 1) % base.count
-            return (0..<base.count).map { base[(start + $0) % base.count] }
+            round.observedBidOrder = order + [seat]
         }
-
-        // Legacy fallback (games recorded before full inference, or round 1
-        // still mid-bidding): rotate seating order from the first bidder.
-        guard let firstBidderSeat else { return Array(participants.indices) }
-        let start = (firstBidderSeat + (n - 1)) % count
-        return (0..<count).map { (start + $0) % count }
+        round.entries[index].bid = value
     }
 
-    /// Whether round 1's entry sequence has revealed the whole table —
-    /// every current seat appears in `bidOrderSeats`. Round-1 dealer
-    /// callouts wait for this (the dealer is whoever bids LAST, so they're
-    /// unknown until the last bid is entered).
+    /// A single mismatch can be accepted by the scorekeeper. Two successive
+    /// hands entered in the same physical rotation corroborate each other.
+    /// Entering a fixed list top to bottom on every hand does not qualify.
+    func bidOrderCorrection(for round: Round) -> BidOrderCorrection {
+        guard round.phase == .bidding, let observed = completeObservation(in: round) else { return .none }
+        if let confirmed = round.confirmedBidOrder, Set(confirmed) == Set(observed) {
+            return confirmed == observed ? .none : .suggest(observed)
+        }
+        let expected = resolvedBidOrder(forRound: round.roundNumber)
+        guard expected.known else { return .automatic(observed) }
+        guard expected.seats != observed else { return .none }
+
+        if let previous = rounds.first(where: { $0.roundNumber == round.roundNumber - 1 }),
+           previous.phase == .complete, let priorOrder = completeObservation(in: previous),
+           rotated(priorOrder, by: 1) == observed {
+            return .automatic(observed)
+        }
+        return .suggest(observed)
+    }
+
+    /// Call after bid validation, before moving to tricks. Reconfirming
+    /// after a bid edit retains the decision already saved for this hand.
+    func confirmBidOrder(in round: Round, useEnteredOrder: Bool = false) {
+        guard round.phase == .bidding, !round.entries.isEmpty,
+              round.entries.allSatisfy({ $0.bid != nil }) else { return }
+        let order: [Int]
+        switch bidOrderCorrection(for: round) {
+        case .automatic(let observed):
+            order = observed
+        case .suggest(let observed) where useEnteredOrder:
+            order = observed
+        default:
+            let expected = resolvedBidOrder(forRound: round.roundNumber)
+            guard expected.known else { return }
+            order = expected.seats
+        }
+        round.confirmedBidOrder = order
+        if rulesSnapshot.dealerRotationEnabled, let seat = order.last {
+            round.dealerPlayerId = participants[seat].playerId
+        }
+    }
+
+    private func completeObservation(in round: Round) -> [Int]? {
+        guard let order = round.observedBidOrder, !order.isEmpty,
+              order.count == round.entries.count, Set(order).count == order.count,
+              round.entries.allSatisfy({ $0.bid != nil }),
+              Set(order) == Set(seats(in: round)) else { return nil }
+        return order
+    }
+
+    private func seats(in round: Round) -> [Int] {
+        let playerIds = Set(round.entries.map { $0.playerId })
+        return participants.indices.filter { playerIds.contains(participants[$0].playerId) }
+    }
+
+    /// Bid rows need a stable order even when the dealer is still unknown.
+    func bidOrder(forRound n: Int) -> [Int] {
+        resolvedBidOrder(forRound: n).seats
+    }
+
+    func dealerSeat(forRound n: Int) -> Int? {
+        let order = resolvedBidOrder(forRound: n)
+        return order.known ? order.seats.last : nil
+    }
+
+    func dealer(forRound n: Int) -> Participant? {
+        dealerSeat(forRound: n).map { participants[$0] }
+    }
+
+    private func resolvedBidOrder(forRound n: Int) -> (seats: [Int], known: Bool) {
+        let round = rounds.first { $0.roundNumber == n }
+        let roster = round.map(seats(in:)) ?? Array(participants.indices)
+        guard n >= 1, !roster.isEmpty else { return ([], false) }
+
+        // A late joiner can be absent from an earlier hand's entries.
+        // Preserve that hand's original seats while including the joiner
+        // in any upcoming rotation.
+        func withCurrentSeats(_ order: [Int]) -> [Int] {
+            order.filter { roster.contains($0) } + roster.filter { !order.contains($0) }
+        }
+
+        if let anchor = rounds.filter({ $0.roundNumber <= n && $0.confirmedBidOrder?.isEmpty == false })
+            .max(by: { $0.roundNumber < $1.roundNumber }),
+           let order = anchor.confirmedBidOrder {
+            return (rotated(withCurrentSeats(order), by: n - anchor.roundNumber), true)
+        }
+
+        // Evaluate the recorded first hand against the people who actually
+        // played it. Later joins do not make a complete observation partial.
+        let firstRound = n == 1 ? round : rounds.first { $0.roundNumber == 1 }
+        let firstRoster = firstRound.map(seats(in:)) ?? roster
+        let firstRoundKnown = !firstRoster.isEmpty && firstRoster.allSatisfy(bidOrderSeats.contains)
+        if !bidOrderSeats.isEmpty, firstRoundKnown || (firstRound == nil && n > 1) {
+            return (rotated(withCurrentSeats(bidOrderSeats), by: n - 1), true)
+        }
+        guard let firstBidderSeat, let start = roster.firstIndex(of: firstBidderSeat) else {
+            return (roster, false)
+        }
+        return (rotated(roster, by: start + n - 1), n > 1)
+    }
+
+    private func rotated(_ seats: [Int], by offset: Int) -> [Int] {
+        guard !seats.isEmpty else { return [] }
+        let start = offset % seats.count
+        return Array(seats[start...]) + seats[..<start]
+    }
+
     var bidOrderInferenceComplete: Bool {
-        !participants.isEmpty && bidOrderSeats.count >= participants.count
+        !participants.isEmpty && participants.indices.allSatisfy(bidOrderSeats.contains)
     }
 
     /// Locates the single in-progress game, if any.
