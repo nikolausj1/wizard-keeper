@@ -18,7 +18,17 @@ enum DemoData {
         let tricks: [Int]
     }
 
-    private static let demoPlayerNames = ["Oscar", "Emma", "Max", "Lena"]
+    /// Four players by default; `-demoPlayers 10` seats a bigger table.
+    private static var demoPlayerNames: [String] {
+        let names = ["Oscar", "Emma", "Max", "Lena"]
+        guard let count = WizardKeeperApp.launchArgumentValue("-demoPlayers", in: WizardKeeperApp.launchArguments).flatMap(Int.init),
+              count > names.count else { return names }
+        let more = ["Justin", "Kelly", "Jake", "Alexandra", "Jeff", "Mae", "Paul", "Nina", "Tom", "Ruth"]
+        return names + (names.count..<count).map { index in
+            let extra = index - names.count
+            return extra < more.count ? more[extra] : "Player \(index + 1)"
+        }
+    }
 
     /// Hand-authored rounds 1–7. Each round's tricks sum to its round
     /// number (Wizard invariant: N cards per player means exactly N tricks
@@ -64,7 +74,7 @@ enum DemoData {
         // schedule past the midpoint.
         let schedule = AppGame.config.schedule(participants.count, true)
         guard !schedule.isEmpty else {
-            assertionFailure("demo player count must be 3–6")
+            assertionFailure("demo needs at least 2 players")
             return
         }
         let totalRounds = schedule.count
@@ -76,7 +86,8 @@ enum DemoData {
         let game = Game(participants: participants, totalRounds: totalRounds, rulesSnapshot: rulesSnapshot)
         context.insert(game)
 
-        let effectiveLastRound = lastRound ?? totalRounds
+        // A big table's whole schedule can be shorter than the mid-game stop.
+        let effectiveLastRound = completeGame ? totalRounds : min(lastRound ?? totalRounds, max(1, totalRounds - 1))
         for roundNumber in 1...effectiveLastRound {
             let cards = schedule[roundNumber - 1]
             let spec = roundSpec(for: roundNumber, cards: cards, playerCount: participants.count)
@@ -101,7 +112,7 @@ enum DemoData {
         // only hold at exactly round 7 under Wizard rules — skip for Oh
         // Hell (different scoring formula, different totals from identical
         // entries) and for -demoFinal (rounds 8+ keep scoring).
-        if AppGame.config.id == "wizard" && effectiveLastRound == 7 {
+        if AppGame.config.id == "wizard" && participants.count == 4 && effectiveLastRound == 7 {
             let totals = participants.map { game.runningTotal(for: $0.playerId) }
             assert(totals[0] == 150, "Oscar demo total mismatch: \(totals[0])")
             assert(totals[1] == 180, "Emma demo total mismatch: \(totals[1])")
@@ -122,7 +133,7 @@ enum DemoData {
     /// count dealt this round, not the round number (they diverge on Oh
     /// Hell's down-slope).
     private static func roundSpec(for roundNumber: Int, cards: Int, playerCount: Int) -> RoundSpec {
-        if roundNumber <= midGameRoundSpecs.count {
+        if playerCount == 4, roundNumber <= midGameRoundSpecs.count {
             return midGameRoundSpecs[roundNumber - 1]
         }
         var bids = [Int](repeating: 0, count: playerCount)
@@ -149,7 +160,7 @@ enum DemoData {
         // Schedule-driven, not `WizardEngine.totalRounds` — see `seed(...)`.
         let schedule = AppGame.config.schedule(participants.count, true)
         guard !schedule.isEmpty else {
-            assertionFailure("demo player count must be 3–6")
+            assertionFailure("demo needs at least 2 players")
             return
         }
         let rulesSnapshot = RulesSnapshot(

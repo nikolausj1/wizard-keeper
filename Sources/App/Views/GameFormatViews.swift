@@ -22,6 +22,19 @@ enum Count {
     static func roundOf(_ number: Int, _ total: Int) -> String { String(localized: "Round \(number) of \(total)") }
 }
 
+/// A friendly note for when one deck can't deal the planned hands. `nil`
+/// (say nothing) whenever one deck is enough. Never blocks anything.
+enum DeckHint {
+    static func text(players: Int, peak: Int) -> String? {
+        let limit = AppGame.config.oneDeckLimit(playerCount: players)
+        guard players > 0, peak > limit else { return nil }
+        if limit == 0 {
+            return String(localized: "One deck doesn't go around \(Count.players(players)). Shuffle in another one.")
+        }
+        return String(localized: "One deck gives \(Count.players(players)) up to \(Count.cards(limit)) each. For more, shuffle in another deck.")
+    }
+}
+
 extension GameFormatEnding {
     var title: String {
         switch self {
@@ -264,6 +277,12 @@ struct GameFormatSheet: View {
                         .font(.footnote)
                         .foregroundStyle(Color.paperSecondary)
                         .padding(.horizontal, 4)
+                        if let hint = DeckHint.text(players: game.participants.count, peak: preview.futureDeals.max() ?? 0) {
+                            Text(hint)
+                                .font(.footnote)
+                                .foregroundStyle(Color.paperSecondary)
+                                .padding(.horizontal, 4)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -435,8 +454,8 @@ struct NewGameFormatSheet: View {
                     ScreenHeader(eyebrow: nil, title: String(localized: "Game Format"))
 
                     VStack(alignment: .leading, spacing: 8) {
-                        TopHandControl(peak: $peak, range: 1...max(1, maxPeak))
-                        Text("With \(Count.players(playerCount)) the deck allows up to \(Count.cards(maxPeak)) each.")
+                        TopHandControl(peak: $peak, range: 1...max(maxPeak, WizardEngine.tallestTopHand))
+                        Text(DeckHint.text(players: playerCount, peak: peak) ?? String(localized: "With \(Count.players(playerCount)) the deck allows up to \(Count.cards(maxPeak)) each."))
                             .font(.footnote)
                             .foregroundStyle(Color.paperSecondary)
                             .padding(.horizontal, 4)

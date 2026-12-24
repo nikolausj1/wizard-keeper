@@ -205,6 +205,22 @@ final class Game {
         AppGame.config.schedule(playerCount, false).max() ?? 0
     }
 
+    /// The table chose hands bigger than one deck can deal, so it is
+    /// playing with extra cards and nothing should be trimmed back to one
+    /// deck. A hand dealt before someone joined counts against the smaller
+    /// table it was dealt to.
+    private var playsBeyondOneDeck: Bool {
+        guard let dealSchedule else { return false }
+        return dealSchedule.prefix(totalRounds).enumerated().contains { index, cards in
+            let seated = rounds.first { $0.roundNumber == index + 1 }?.entries.count ?? participants.count
+            return cards > maximumDeal(for: seated)
+        }
+    }
+
+    private func dealLimit(for playerCount: Int) -> Int {
+        playsBeyondOneDeck ? .max : maximumDeal(for: playerCount)
+    }
+
     private var lastDealtRound: Int {
         rounds.map(\.roundNumber).max() ?? 0
     }
@@ -216,11 +232,12 @@ final class Game {
 
     var formatHandInProgress: Bool { rounds.contains { $0.phase != .complete } }
 
-    // If a hand already dealt exceeds the new roster's capacity, it may
-    // still be the top. The first future deal must fit the current roster.
+    // Not capped by the deck: a table with a second deck can climb higher,
+    // and the format sheet shows a hint when it does. If a hand already
+    // dealt exceeds the new roster's capacity, it may still be the top.
     var formatPeakRange: ClosedRange<Int> {
         let lower = max(1, formatAnchorCards ?? 1)
-        return lower...max(lower, maximumDeal(for: participants.count))
+        return lower...max(lower, maximumDeal(for: participants.count), WizardEngine.tallestTopHand)
     }
 
     /// Include old games whose stored length outgrew their variant schedule
@@ -263,7 +280,10 @@ final class Game {
         let top = min(max(peak, range.lowerBound), range.upperBound)
         var future = anchor < top ? Array((anchor + 1)...top) : []
         if ending == .backDown {
-            let firstDown = min(top - 1, maximumDeal(for: participants.count))
+            // Choosing a new top above one deck means extra cards are in
+            // play, so the way down starts right below it.
+            let choseBeyondDeck = top > anchor && top > maximumDeal(for: participants.count)
+            let firstDown = choseBeyondDeck ? top - 1 : min(top - 1, dealLimit(for: participants.count))
             if firstDown > 0 { future.append(contentsOf: (1...firstDown).reversed()) }
         }
         return preview(for: Array(protected) + future)
@@ -295,31 +315,35 @@ final class Game {
 
     func dealScheduleForRematch(playerCount: Int) -> [Int]? {
         guard let dealSchedule, totalRounds > 0 else { return nil }
-        let deals = fittingDeals(dealSchedule.prefix(totalRounds), limit: maximumDeal(for: playerCount))
+        let deals = fittingDeals(dealSchedule.prefix(totalRounds), limit: dealLimit(for: playerCount))
         return deals.isEmpty ? nil : deals
     }
 
-    var canAddParticipant: Bool {
-        guard status == .inProgress, participants.count < WizardEngine.maxPlayers else { return false }
-        let limit = maximumDeal(for: participants.count + 1)
-        if rounds.contains(where: { $0.phase == .bidding && cards(forRound: $0.roundNumber) <= limit }) {
-            return true
-        }
-        let future = fullDealSchedule.prefix(totalRounds).dropFirst(lastDealtRound)
-        return !fittingDeals(future, after: formatAnchorCards, limit: limit).isEmpty
-    }
+    /// Anyone can join while the game is on; `addParticipant` finds them a
+    /// hand to play.
+    var canAddParticipant: Bool { status == .inProgress }
 
     /// Snapshot the previous table's deal sizes before changing the roster.
     /// A new player can join bidding on the current deal only if it fits.
     @discardableResult
     func addParticipant(_ participant: Participant) -> Bool {
         guard canAddParticipant, !participants.contains(where: { $0.playerId == participant.playerId }) else { return false }
-        let limit = maximumDeal(for: participants.count + 1)
+        let limit = dealLimit(for: participants.count + 1)
         let schedule = fullDealSchedule
         let protected = schedule.prefix(lastDealtRound)
         let planned = schedule.prefix(totalRounds).dropFirst(protected.count)
-        let remaining = fittingDeals(planned, after: protected.last, limit: limit)
-        let capacity = fittingDeals(schedule.dropFirst(protected.count), after: protected.last, limit: limit)
+        var remaining = fittingDeals(planned, after: protected.last, limit: limit)
+        var capacity = fittingDeals(schedule.dropFirst(protected.count), after: protected.last, limit: limit)
+        let joinsCurrentHand = rounds.contains { $0.phase == .bidding && cards(forRound: $0.roundNumber) <= limit }
+        if remaining.isEmpty && !joinsCurrentHand {
+            // Nothing left would include the new player. Keep the planned
+            // number of hands at a size that goes around the bigger table,
+            // or add one hand if the last one was already dealt.
+            remaining = planned.isEmpty
+                ? [capacity.first ?? min(protected.last ?? 1, limit)]
+                : planned.map { min($0, limit) }
+            if !capacity.starts(with: remaining) { capacity = remaining }
+        }
         let updated = Array(protected) + capacity
         participants.append(participant)
         if dealSchedule != nil || updated != defaultDealSchedule {

@@ -19,6 +19,8 @@ struct RoundEntryView: View {
 
     @State private var round: Round?
     @State private var showHookAlert = false
+    /// The bid-order choice waiting on the hook alert's "Keep These Bids".
+    @State private var hookUsesEnteredOrder = false
     @State private var didConfirm = false
     @State private var hapticsEnabled = true
 
@@ -66,6 +68,7 @@ struct RoundEntryView: View {
         .sensoryFeedback(trigger: didConfirm) { _, _ in hapticsEnabled ? .success : nil }
         .alert("Dealer's Hook", isPresented: $showHookAlert) {
             Button("Fix Bids", role: .cancel) {}
+            Button("Keep These Bids") { confirmBids(useEnteredOrder: hookUsesEnteredOrder, keepHookedBids: true) }
         } message: {
             if let round {
                 Text("House rule: total bids can't equal \(game.cards(forRound: round.roundNumber)). Someone has to be wrong.")
@@ -90,7 +93,7 @@ struct RoundEntryView: View {
     private func content(for round: Round) -> some View {
         switch round.phase {
         case .bidding:
-            BiddingView(game: game, round: round, onConfirm: confirmBids)
+            BiddingView(game: game, round: round, onConfirm: { confirmBids(useEnteredOrder: $0) })
         case .results:
             ResultsView(game: game, round: round, onConfirm: completeRound)
         case .complete:
@@ -134,11 +137,12 @@ struct RoundEntryView: View {
     }
 
     /// Validate the bids before committing either the rotation or the hand.
-    private func confirmBids(useEnteredOrder: Bool) {
+    private func confirmBids(useEnteredOrder: Bool, keepHookedBids: Bool = false) {
         guard let round, round.phase == .bidding else { return }
         let bids = round.entries.compactMap(\.bid)
         guard !bids.isEmpty, bids.count == round.entries.count else { return }
-        if game.rulesSnapshot.hookRuleEnabled, bids.reduce(0, +) == game.cards(forRound: round.roundNumber) {
+        if !keepHookedBids, game.rulesSnapshot.hookRuleEnabled, bids.reduce(0, +) == game.cards(forRound: round.roundNumber) {
+            hookUsesEnteredOrder = useEnteredOrder
             showHookAlert = true
             return
         }
@@ -147,13 +151,10 @@ struct RoundEntryView: View {
         modelContext.saveNow()
     }
 
-    /// The trick-total soft check that used to live behind a save-time
-    /// "Trick Count Mismatch" alert here now lives up front as button
-    /// gating in `ResultsView`/`EditRoundView` (state-driven "Enter N More
-    /// Trick(s)" / "N Too Many" labels via `PrimaryActionButton`'s
-    /// `isDisabled`) — `onConfirm`/`onSave` are only ever invoked once the
-    /// count already matches (or the house rule is off), so there's
-    /// nothing left to gate here.
+    /// The trick-total check lives in `ResultsView`/`EditRoundView` as
+    /// `trickMismatchAlert`: a heads-up the table can overrule, never a
+    /// block (Justin, 2026-12-22). By the time this runs the table has
+    /// decided, so there's nothing left to check here.
     private func completeRound() {
         guard let round else { return }
         round.phase = .complete
@@ -176,6 +177,30 @@ struct RoundEntryView: View {
         modelContext.saveNow()
         didConfirm.toggle()
         dismiss()
+    }
+}
+
+/// The trick-total heads-up shared by Enter Tricks and Edit Round. It says
+/// what doesn't add up and leaves the decision to the table.
+private enum TrickCheck {
+    /// "Enter 1 More Trick" / "2 Too Many", or `nil` when there's nothing
+    /// to say (the count matches, or the house rule is off).
+    static func hint(entered: Int, cards: Int, enabled: Bool) -> String? {
+        guard enabled, entered != cards else { return nil }
+        return entered < cards
+            ? String(localized: "Enter \(cards - entered) More Tricks")
+            : String(localized: "\(entered - cards) Too Many")
+    }
+}
+
+private extension View {
+    func trickMismatchAlert(isPresented: Binding<Bool>, entered: Int, cards: Int, onKeep: @escaping () -> Void) -> some View {
+        alert("Tricks Don't Add Up", isPresented: isPresented) {
+            Button("Fix Tricks", role: .cancel) {}
+            Button("Score It Anyway", action: onKeep)
+        } message: {
+            Text("The tricks entered add up to \(entered). This hand has \(cards).")
+        }
     }
 }
 
@@ -464,27 +489,16 @@ private struct ResultsView: View {
     /// the number of tricks that exist this round (= the round number).
     private var trickTotal: Int { round.entries.compactMap(\.tricksTaken).reduce(0, +) }
 
-    /// "Confirm Round" label + enabled state. An unconditional completeness
-    /// floor — mirroring `BiddingView.allBidsIn` — always gates first: any
-    /// entry still missing a `tricksTaken` disables the button with a
-    /// "Waiting on N player(s)" label, regardless of the house "trick total
-    /// check" toggle (previously, with the rule off, the button was fully
-    /// permissive and could confirm with nil entries still on the board).
-    /// Once every entry is in, the trick-total tally takes over when the
-    /// rule is on: short of the round's trick count disables with an
-    /// "Enter N More" count-down, over disables with "N Too Many", and
-    /// exactly on target enables with the normal label. With the rule off,
-    /// that sum-vs-N gating stays off — completeness alone is enough.
-    private var confirmState: (label: String, disabled: Bool) {
-        let missing = round.entries.filter { $0.tricksTaken == nil }.count
-        if missing > 0 {
-            return (String(localized: "Waiting on \(missing) players"), true)
-        }
-        guard game.rulesSnapshot.trickTotalCheckEnabled else { return (String(localized: "Confirm Round"), false) }
-        let diff = trickTotal - cards
-        if diff < 0 { return (String(localized: "Enter \(-diff) More Tricks"), true) }
-        if diff > 0 { return (String(localized: "\(diff) Too Many"), true) }
-        return (String(localized: "Confirm Round"), false)
+    @State private var showMismatch = false
+
+    /// Every player needs a trick count before the round can be scored.
+    private var missingCount: Int { round.entries.filter { $0.tricksTaken == nil }.count }
+
+    /// Shown above the button once everyone is in but the tricks don't add
+    /// up. Confirming still works, after a heads-up.
+    private var mismatchHint: String? {
+        guard missingCount == 0 else { return nil }
+        return TrickCheck.hint(entered: trickTotal, cards: cards, enabled: game.rulesSnapshot.trickTotalCheckEnabled)
     }
 
     @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 17.5
@@ -725,8 +739,19 @@ private struct ResultsView: View {
                 (Text("Tricks entered: ") + Text("\(trickTotal) of \(cards)").fontWeight(.bold))
                     .font(.system(size: footerSize, weight: .semibold))
                     .foregroundStyle(Color.paperSecondary)
-                PrimaryActionButton(title: confirmState.label, isDisabled: confirmState.disabled, action: onConfirm)
+                if let mismatchHint {
+                    Text(mismatchHint)
+                        .font(.system(size: footerSize, weight: .bold))
+                        .foregroundStyle(Color.espressoInk)
+                }
+                PrimaryActionButton(
+                    title: missingCount > 0 ? String(localized: "Waiting on \(missingCount) players") : String(localized: "Confirm Round"),
+                    isDisabled: missingCount > 0
+                ) {
+                    if mismatchHint == nil { onConfirm() } else { showMismatch = true }
+                }
             }
+            .trickMismatchAlert(isPresented: $showMismatch, entered: trickTotal, cards: cards, onKeep: onConfirm)
             .padding(.horizontal)
             .padding(.top, 8)
             .padding(.bottom, 10)
@@ -766,22 +791,16 @@ private struct EditRoundView: View {
     /// model type allows `nil` — treated defensively as 0 here.
     private var trickTotal: Int { round.entries.reduce(0) { $0 + ($1.tricksTaken ?? 0) } }
 
-    /// "Save Changes" label + enabled state — same state-driven gating
-    /// `ResultsView.confirmState` uses, just against the base "Save
-    /// Changes" label instead of "Confirm Round" once the count matches.
-    /// Same unconditional completeness floor as `ResultsView.confirmState`;
-    /// a `.complete` round's entries are always non-nil in practice, so this
+    @State private var showMismatch = false
+
+    /// A `.complete` round's entries are always filled in practice, so this
     /// is purely defensive here.
-    private var saveState: (label: String, disabled: Bool) {
-        let missing = round.entries.filter { $0.tricksTaken == nil }.count
-        if missing > 0 {
-            return (String(localized: "Waiting on \(missing) players"), true)
-        }
-        guard game.rulesSnapshot.trickTotalCheckEnabled else { return (String(localized: "Save Changes"), false) }
-        let diff = trickTotal - cards
-        if diff < 0 { return (String(localized: "Enter \(-diff) More Tricks"), true) }
-        if diff > 0 { return (String(localized: "\(diff) Too Many"), true) }
-        return (String(localized: "Save Changes"), false)
+    private var missingCount: Int { round.entries.filter { $0.tricksTaken == nil }.count }
+
+    /// Same heads-up as `ResultsView.mismatchHint`.
+    private var mismatchHint: String? {
+        guard missingCount == 0 else { return nil }
+        return TrickCheck.hint(entered: trickTotal, cards: cards, enabled: game.rulesSnapshot.trickTotalCheckEnabled)
     }
 
     @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 17.5
@@ -828,8 +847,19 @@ private struct EditRoundView: View {
                 (Text("Tricks entered: ") + Text("\(trickTotal) of \(cards)").fontWeight(.bold))
                     .font(.system(size: footerSize, weight: .semibold))
                     .foregroundStyle(Color.paperSecondary)
-                PrimaryActionButton(title: saveState.label, isDisabled: saveState.disabled, action: onSave)
+                if let mismatchHint {
+                    Text(mismatchHint)
+                        .font(.system(size: footerSize, weight: .bold))
+                        .foregroundStyle(Color.espressoInk)
+                }
+                PrimaryActionButton(
+                    title: missingCount > 0 ? String(localized: "Waiting on \(missingCount) players") : String(localized: "Save Changes"),
+                    isDisabled: missingCount > 0
+                ) {
+                    if mismatchHint == nil { onSave() } else { showMismatch = true }
+                }
             }
+            .trickMismatchAlert(isPresented: $showMismatch, entered: trickTotal, cards: cards, onKeep: onSave)
             .padding(.horizontal)
             .padding(.top, 8)
             .padding(.bottom, 10)

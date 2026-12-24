@@ -226,8 +226,8 @@ struct ScorepadGridView: View {
 
     /// The whole table can read this from across the table, so every
     /// element here is a step up from the iPhone standings row: 34pt rank
-    /// circles, 20pt names, 36pt totals. Scrolls if six players ever
-    /// overflow the panel; the CTA stays pinned below regardless.
+    /// circles, 20pt names, 36pt totals. Scrolls when the table
+    /// overflows the panel; the CTA stays pinned below regardless.
     private var standingsPanel: some View {
         let subtexts = standingSubtexts
         return VStack(spacing: 0) {
@@ -369,31 +369,7 @@ struct ScorepadGridView: View {
             // surface and would go illegible straight on the dark-page
             // themes' felt/walnut backgrounds. On Parchment it reads as a
             // paper scorepad sheet lying on the table.
-            VStack(spacing: 0) {
-                headerRow
-                    .padding(.horizontal, outerHPadding)
-                    .padding(.vertical, 10)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(Color(.separator)).frame(height: 1)
-                    }
-
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            rowView(row)
-                        }
-                    }
-                    .padding(.horizontal, outerHPadding)
-                }
-
-                totalRow
-                    .padding(.horizontal, outerHPadding)
-                    .padding(.top, 10)
-                    .padding(.bottom, 12)
-                    .overlay(alignment: .top) {
-                        Rectangle().fill(Color(.separator)).frame(height: 1)
-                    }
-            }
+            scorepadSheet
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color.cardSurface)
@@ -403,6 +379,53 @@ struct ScorepadGridView: View {
             .padding(.horizontal, 12)
             .padding(.top, 8)
             .padding(.bottom, 12)
+        }
+    }
+
+    /// Up to 6 players share the pane's width. A bigger table gets
+    /// fixed-minimum columns and scrolls sideways, header and totals
+    /// included, so no name or score is squeezed out.
+    @ViewBuilder
+    private var scorepadSheet: some View {
+        if participants.count > 6 {
+            GeometryReader { geo in
+                let needed = roundColumnWidth + outerHPadding * 2 + CGFloat(participants.count) * 88
+                ScrollView(.horizontal) {
+                    scorepadColumns
+                        .frame(width: max(geo.size.width, needed), height: geo.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            }
+        } else {
+            scorepadColumns
+        }
+    }
+
+    private var scorepadColumns: some View {
+        VStack(spacing: 0) {
+            headerRow
+                .padding(.horizontal, outerHPadding)
+                .padding(.vertical, 10)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Color(.separator)).frame(height: 1)
+                }
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        rowView(row)
+                    }
+                }
+                .padding(.horizontal, outerHPadding)
+            }
+
+            totalRow
+                .padding(.horizontal, outerHPadding)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Color(.separator)).frame(height: 1)
+                }
         }
     }
 

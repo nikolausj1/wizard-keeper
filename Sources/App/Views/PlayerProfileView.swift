@@ -214,7 +214,7 @@ private struct EditPlayerSheet: View {
                 }
 
                 Section {
-                    HStack(spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 38), spacing: 8)], spacing: 14) {
                         ForEach(0..<PlayerPalette.count, id: \.self) { id in
                             swatch(for: id)
                         }
@@ -242,7 +242,7 @@ private struct EditPlayerSheet: View {
                 nameFieldFocused = true
             }
         }
-        .presentationDetents([.height(320)])
+        .presentationDetents([.height(370)])
     }
 
     private func swatch(for id: Int) -> some View {

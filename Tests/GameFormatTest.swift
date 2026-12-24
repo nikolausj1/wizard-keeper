@@ -50,13 +50,13 @@ do {
     let game = gameWithFourPlayers()
     check("untouched schedule", plannedDeals(game), fullSchedule)
     check("empty game has no protected hand", game.formatAnchorCards, nil)
-    check("deck limits", game.formatPeakRange, 1...deckCap)
+    check("top hand is not capped by the deck", game.formatPeakRange, 1...WizardEngine.tallestTopHand)
     let first = game.formatPreview(peak: 1, ending: .backDown)
     check("one-card top is dealt once", first.remainingDeals, [1])
     check("no premature finish before first deal", first.endsImmediately, false)
     check("preview leaves game untouched", plannedDeals(game), fullSchedule)
     check("reject zero top", game.applyFormat(peak: 0, ending: .backDown), false)
-    check("reject impossible hands", game.applyFormat(peak: deckCap + 1, ending: .stopAtTop), false)
+    check("reject hands off the picker", game.applyFormat(peak: WizardEngine.tallestTopHand + 1, ending: .stopAtTop), false)
 
     let descending = game.formatPreview(peak: 8, ending: .backDown)
     check("choose future top before play", descending.deals, Array(1...8) + [7, 6, 5, 4, 3, 2, 1])
@@ -171,6 +171,59 @@ do {
     check("new table capacity keeps a single peak", plannedDeals(game), limitedDeals)
     check("late join leaves completed hands intact", game.orderedRounds.allSatisfy { $0.entries.count == 4 }, true)
     check("rematch retains adjusted format", game.dealScheduleForRematch(playerCount: 5), limitedDeals)
+}
+
+private func gameWith(players count: Int, schedule: [Int]? = nil) -> Game {
+    let players = (0..<count).map { Participant(playerId: UUID(), displayNameSnapshot: "P\($0)", colorIdSnapshot: $0) }
+    let game = Game(participants: players, totalRounds: schedule?.count ?? AppGame.config.schedule(count, false).count,
+                    rulesSnapshot: RulesSnapshot(hookRuleEnabled: false, trickTotalCheckEnabled: true,
+                                                 dealerRotationEnabled: true, upAndDownSchedule: false))
+    game.dealSchedule = schedule
+    return game
+}
+
+private func newcomer() -> Participant {
+    Participant(playerId: UUID(), displayNameSnapshot: "New", colorIdSnapshot: 0)
+}
+
+// MARK: Any table size, and joining is never refused
+do {
+    let cap = AppGame.config.schedule(10, false).max()!
+    let game = gameWith(players: 10)
+    check("ten players, one deck", plannedDeals(game), Array(1...cap))
+    check("eleventh player joins", game.addParticipant(newcomer()), true)
+    check("eleven seated", game.participants.count, 11)
+}
+
+do {
+    // Every hand but the last is played; the last is too big for one more.
+    let cap = AppGame.config.schedule(6, false).max()!
+    let game = gameWith(players: 6)
+    for hand in 1..<cap { deal(hand, in: game) }
+    let smaller = AppGame.config.schedule(7, false).max()!
+    check("late joiner is seated", game.addParticipant(newcomer()), true)
+    check("last hand shrinks to go around", plannedDeals(game), Array(1..<cap) + [smaller])
+}
+
+do {
+    // The final hand is already being scored: one more hand for the newcomer.
+    let game = gameWith(players: 4, schedule: [1, 2, 3])
+    deal(1, in: game); deal(2, in: game); deal(3, in: game, phase: .results)
+    check("joining during the last hand", game.addParticipant(newcomer()), true)
+    check("one more hand is dealt", plannedDeals(game), [1, 2, 3, 3])
+}
+
+do {
+    // A second deck: ten players climbing to 9.
+    let game = gameWith(players: 10)
+    check("top above one deck", game.applyFormat(peak: 9, ending: .backDown), true)
+    let plan = Array(1...9) + Array((1...8).reversed())
+    check("climbs and returns one card at a time", plannedDeals(game), plan)
+    check("reopening keeps the plan",
+          game.formatPreview(peak: game.currentFormatPeak, ending: game.currentFormatEnding).deals, plan)
+    check("joining keeps the big hands", game.addParticipant(newcomer()), true)
+    check("plan unchanged after joining", plannedDeals(game), plan)
+    check("rematch keeps the big hands", game.dealScheduleForRematch(playerCount: 11), plan)
 }
 
 private func withStore(_ url: URL, _ test: (ModelContext) throws -> Void) throws {

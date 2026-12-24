@@ -181,7 +181,7 @@ struct GameDetailView: View {
 }
 
 /// One round's per-player bid/tricks/delta breakdown, laid out as an evenly
-/// spaced row of compact cells so 4-6 players fit an iPhone width.
+/// spaced row of compact cells that wraps for big tables (`PlayerCellRows`).
 private struct RoundBreakdownRow: View {
     let round: Round
     let participants: [Participant]
@@ -194,10 +194,6 @@ private struct RoundBreakdownRow: View {
     @ScaledMetric(relativeTo: .caption) private var cellScoreSize: CGFloat = 13
     @ScaledMetric(relativeTo: .caption) private var cellDeltaSize: CGFloat = 14
 
-    private var cellSpacing: CGFloat {
-        participants.count >= 6 ? 4 : 8
-    }
-
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Text(verbatim: "R\(round.roundNumber)")
@@ -205,12 +201,7 @@ private struct RoundBreakdownRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
 
-            HStack(spacing: cellSpacing) {
-                ForEach(participants, id: \.playerId) { participant in
-                    participantCell(for: participant)
-                        .frame(maxWidth: .infinity)
-                }
-            }
+            PlayerCellRows(participants: participants, cell: participantCell(for:))
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)

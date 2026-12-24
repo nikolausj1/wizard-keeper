@@ -8,15 +8,22 @@ public enum WizardEngine {
 
     // MARK: - Game structure
 
-    public static let minPlayers = 3
-    public static let maxPlayers = 6
+    /// A game needs someone to play against. There is no maximum: the app
+    /// never turns a player away (Justin, 2026-12-22). The official 3–6
+    /// range is a recommendation, not a rule the app enforces.
+    public static let minPlayers = 2
     public static let deckSize = 60
 
-    /// Total rounds for a player count (60 ÷ players): 3→20, 4→15, 5→12, 6→10.
-    /// Returns nil for player counts outside 3–6.
+    /// Highest top hand the format pickers offer when one deck would stop
+    /// lower: a table that shuffles in a second deck can keep climbing.
+    public static let tallestTopHand = 30
+
+    /// Total rounds for a player count (60 ÷ players): 3→20, 4→15, 6→10,
+    /// 10→6. Never below one, even when a deck can't go around the table.
+    /// Returns nil below `minPlayers`.
     public static func totalRounds(playerCount: Int) -> Int? {
-        guard (minPlayers...maxPlayers).contains(playerCount) else { return nil }
-        return deckSize / playerCount
+        guard playerCount >= minPlayers else { return nil }
+        return max(1, deckSize / playerCount)
     }
 
     /// Cards dealt in a round equals the round number (rounds run 1...R),

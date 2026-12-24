@@ -414,12 +414,14 @@ struct AppearanceToggleButton: View {
     }
 }
 
-/// Fixed 8-color palette for player avatars/rows, indexed by `Player.colorId`
+/// Fixed 12-color palette for player avatars/rows, indexed by `Player.colorId`
 /// (and `Participant.colorIdSnapshot`). All entries are system colors so
 /// dark mode adapts automatically — never hardcode hex here.
 enum PlayerPalette {
     private static let colors: [Color] = [
         .indigo, .teal, .orange, .pink, .purple, .blue, .green, .brown,
+        // Added for big tables; append only, saved players store the index.
+        .gray, .mint, .red, .cyan,
     ]
 
     /// Total number of distinct colors available in the palette.
@@ -430,7 +432,8 @@ enum PlayerPalette {
         let names = [
             String(localized: "Indigo"), String(localized: "Teal"), String(localized: "Orange"),
             String(localized: "Pink"), String(localized: "Purple"), String(localized: "Blue"),
-            String(localized: "Green"), String(localized: "Brown"),
+            String(localized: "Green"), String(localized: "Brown"), String(localized: "Gray"),
+            String(localized: "Mint"), String(localized: "Red"), String(localized: "Cyan"),
         ]
         return names[((id % names.count) + names.count) % names.count]
     }

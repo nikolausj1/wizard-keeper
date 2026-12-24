@@ -1879,17 +1879,6 @@
         }
       }
     },
-    "Add 3 to 6 players to seat them for this game.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Füge 3 bis 6 Spieler hinzu, die an diesem Spiel teilnehmen."
-          }
-        }
-      }
-    },
     "Add Player": {
       "extractionState": "manual",
       "localizations": {
@@ -1897,6 +1886,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spieler hinzufügen"
+          }
+        }
+      }
+    },
+    "Add players to seat them for this game.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge Spieler hinzu, die an diesem Spiel teilnehmen."
           }
         }
       }
@@ -2268,6 +2268,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Spielformat konnte nicht gesichert werden"
+          }
+        }
+      }
+    },
+    "Cyan": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyan"
           }
         }
       }
@@ -2780,6 +2791,17 @@
         }
       }
     },
+    "Fix Tricks": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stiche korrigieren"
+          }
+        }
+      }
+    },
     "Fresh scorepad: %lld rounds ahead": {
       "extractionState": "manual",
       "localizations": {
@@ -2960,6 +2982,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wieder runter bis 1"
+          }
+        }
+      }
+    },
+    "Gray": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grau"
           }
         }
       }
@@ -3326,6 +3359,17 @@
         }
       }
     },
+    "Keep These Bids": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansagen so lassen"
+          }
+        }
+      }
+    },
     "Last hand %@": {
       "extractionState": "manual",
       "localizations": {
@@ -3432,6 +3476,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "gemacht mit %@"
+          }
+        }
+      }
+    },
+    "Mint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mint"
           }
         }
       }
@@ -3654,6 +3709,28 @@
         }
       }
     },
+    "One deck doesn't go around %@. Shuffle in another one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Deck reicht nicht für %@. Mischt ein weiteres dazu."
+          }
+        }
+      }
+    },
+    "One deck gives %@ up to %@ each. For more, shuffle in another deck.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: Ein Deck reicht für bis zu %2$@ pro Spieler. Für mehr mischt ein weiteres Deck dazu."
+          }
+        }
+      }
+    },
     "Orange": {
       "extractionState": "manual",
       "localizations": {
@@ -3846,6 +3923,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ erhöhen"
+          }
+        }
+      }
+    },
+    "Red": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rot"
           }
         }
       }
@@ -4070,6 +4158,17 @@
         }
       }
     },
+    "Score It Anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem werten"
+          }
+        }
+      }
+    },
     "SCORE OVER TIME": {
       "extractionState": "manual",
       "localizations": {
@@ -4147,24 +4246,24 @@
         }
       }
     },
-    "Seat 3 to 6 players to set the hands.": {
+    "Seat at least 2 players to set the hands.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setze 3 bis 6 Spieler an den Tisch, um die Runden festzulegen."
+            "value": "Setze mindestens 2 Spieler an den Tisch, um die Runden festzulegen."
           }
         }
       }
     },
-    "Seat 3 to 6 players to start.": {
+    "Seat at least 2 players to start.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setze 3 bis 6 Spieler an den Tisch, um zu starten."
+            "value": "Setze mindestens 2 Spieler an den Tisch, um zu starten."
           }
         }
       }
@@ -4463,6 +4562,17 @@
         }
       }
     },
+    "The tricks entered add up to %lld. This hand has %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die eingetragenen Stiche ergeben zusammen %1$lld. In dieser Runde gibt es %2$lld."
+          }
+        }
+      }
+    },
     "Theme": {
       "extractionState": "manual",
       "localizations": {
@@ -4547,6 +4657,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stichsummen-Prüfung"
+          }
+        }
+      }
+    },
+    "Tricks Don't Add Up": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Stiche gehen nicht auf"
           }
         }
       }

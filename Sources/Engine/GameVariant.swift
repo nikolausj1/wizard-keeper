@@ -86,6 +86,15 @@ public struct GameVariant {
 }
 
 public extension GameVariant {
+    /// Cards in one deck.
+    var deckSize: Int { id == "ohHell" ? 52 : WizardEngine.deckSize }
+
+    /// Most cards each player can get from ONE deck; 0 when it can't go
+    /// around the table. Guidance for hints, never a limit.
+    func oneDeckLimit(playerCount: Int) -> Int {
+        playerCount > 0 ? deckSize / playerCount : 0
+    }
+
     /// Standard Wizard (PRD §8, locked): exact bid → 20 + 10×bid;
     /// miss → −10 per trick over or under. Rounds 1...60÷players.
     static let wizard = GameVariant(
@@ -115,8 +124,7 @@ public extension GameVariant {
         },
         schedule: { players, upAndDown in
             guard players > 0 else { return [] }
-            let maxCards = 52 / players
-            guard maxCards >= 1 else { return [] }
+            let maxCards = max(1, 52 / players)
             let up = Array(1...maxCards)
             // House option (Settings, snapshotted per game): classic
             // up-AND-down (1...max...1) vs. up-only like Wizard.

@@ -1,9 +1,9 @@
 ---
 title: "Wizard Keeper - Product Requirements Document"
 created: 2026-07-10
-modified: 2026-12-11
-version: 1.11
-author: Claude (claude-opus-4-8, claude-fable-5, claude-fable-5-2)
+modified: 2026-12-24
+version: 1.13
+author: Claude (claude-opus-4-8, claude-fable-5, claude-fable-5-2, claude-opus-5-6)
 tags: [prd, ios, wizard, scorekeeper]
 ---
 
@@ -17,6 +17,8 @@ tags: [prd, ios, wizard, scorekeeper]
 | **Companion docs** | `Project Build Guide.md` (accounts, stack, iOS signing, device deployment — follow it, do not restate it) |
 
 > **Revision Notes (2026-07-10, v1.1):** The visual direction changed from the handwritten-paper-scorecard aesthetic to **Apple Native** (pure iOS system design). Six HTML mockups were produced (three paper variants, three alternatives); Justin reviewed all six and picked **E: Apple Native**. §7 was rewritten accordingly; the paper direction is retired. Functional spec, scoring, and data model are unchanged.
+
+> **Revision Notes (2026-12-22, v1.12):** On Justin's direction ("dont limit the users - only help them when they needd it"), the 3–6 player limit is gone. Any table of 2 or more can play, and house-rule checks advise instead of block. See "No limits" at the end of section 13.
 
 ## 1. Overview and Vision
 
@@ -60,7 +62,7 @@ Device: **one device, the scorekeeper's** — an iPad on the table, or an iPhone
 ## 4. Scope
 
 **In scope (v1):**
-- New game setup: pick 3–6 players from saved profiles or add new ones, set seating order.
+- New game setup: pick any number of players (2 or more) from saved profiles or add new ones, set seating order.
 - Automatic round structure: rounds run 1..N cards; total rounds derived from player count (60 ÷ players → 3:20, 4:15, 5:12, 6:10). Optional "quick game" with a custom, shorter round count.
 - Per-round flow: **bidding step** (enter each player's bid) → **results step** (enter each player's tricks taken) → automatic scoring.
 - Light helpers: prominent "**Deal N cards**" for the current round; running **bid tally** ("bids so far: X"); soft check that tricks taken sum to N (the number of tricks that actually exist that round).
@@ -87,7 +89,7 @@ Device: **one device, the scorekeeper's** — an iPad on the table, or an iPhone
 - Trump-suit memory aid per round (optional tap; nice-to-have, cut from v1 to stay scorepad-lean). Target: v2.
 - iCloud sync / cross-device shared history. Target: v2 if the family wants it.
 - Richer stats and charts (streaks, head-to-head grids, per-round-number tendencies). Target: v2.
-- 2-player variant support. Target: v2 (standard Wizard is 3–6).
+- Special 2-player variant rules. Target: v2 (a 2-player game can be scored with the standard rules since 2026-12-22).
 - Sound effects. Target: v2 (haptics in v1).
 
 ## 5. Product Principles
@@ -111,7 +113,7 @@ Universal app; each screen must specify its empty, loading (minimal — local da
 
 ### Screen B — New Game setup
 - **Contents:** roster of saved players as tappable chips (name + color); tap to include/exclude; an **Add player** control (name + auto-assigned color, editable); selected players shown in **seating order** (drag to reorder); a derived summary: "**N players · R rounds**"; optional **Quick game** control to cap rounds; **Start game** button.
-- **Behavior:** Enforce **3–6** players (Start disabled otherwise, with a hint). Round count R = 60 ÷ N unless Quick game overrides with a smaller number. Start → creates the Game, snapshots current settings, opens Screen D at round 1.
+- **Behavior:** Any number of players from **2** up, no maximum. Round count R = 60 ÷ N (never below 1) unless Quick game overrides with a smaller number. Start → creates the Game, snapshots current settings, opens Screen D at round 1.
 - **Empty state:** no saved players yet → inline "Add your first player" prompt; adding one immediately makes it selectable.
 - **Error state:** duplicate/blank name → inline validation, block Start.
 
@@ -231,7 +233,7 @@ Each phase ends in something verifiable; UI phases end with a sim-verify screens
 ## 11. Acceptance Criteria
 
 Verifiable against the running app:
-- [ ] Can create a game with 3, 4, 5, and 6 players; round count is 20/15/12/10 respectively; Quick game caps rounds correctly.
+- [ ] Can create a game with 2, 3, 4, 5, 6, and 10 players; round count is 30/20/15/12/10/6 respectively; Quick game caps rounds correctly.
 - [ ] Bidding step shows "Deal N cards" and a live bid tally; results step shows the tricks-remaining helper.
 - [ ] Round scores match standard Wizard for hit and miss cases (spot-check the §8 examples); running totals are correct every round.
 - [ ] Tricks-taken total ≠ N triggers a dismissible warning (when the check is on) but can be overridden.
@@ -265,7 +267,7 @@ Verifiable against the running app:
 
 This section records what Justin decided on 2026-12-10 for the first public release. Where it conflicts with an earlier section, this section wins. `STATUS.md` tracks progress against it.
 
-**Released 2026-12-11.** Apple approved version 1.0 (build 1) the same day Justin submitted it, and it went live automatically: https://apps.apple.com/app/id6845878308. Next is 1.1, which starts with his decision on how the Custom Name Pack is built.
+**Released 2026-12-11.** Apple approved version 1.0 (build 1) the same day Justin submitted it, and it went live automatically: https://apps.apple.com/app/id6845878308. Version 1.1 (build 2, the "No limits" changes in section 13) was submitted for review on 2026-12-24. The Custom Name Pack moves to a later version and still waits on his decision about how it is built.
 
 **Scope**
 - Ship Wizard Keeper alone. Oh Hell Keeper and Trash Talk stay parked (sibling apps from one codebase risk a Guideline 4.3(a) duplicate flag).
@@ -293,3 +295,11 @@ This section records what Justin decided on 2026-12-10 for the first public rele
 - Photo library add permission string for saving a Share the Call video.
 - A privacy manifest declaring no tracking and no collected data. The app makes no network requests.
 - VoiceOver labels on every control, plural-correct text in both languages, and a layout check at the largest standard text size.
+
+**No limits (Justin, 2026-12-22)**
+- The app never turns a player away and never refuses to score a hand the table agrees on. It speaks up only when that helps.
+- Players: 2 or more, no maximum. Joining mid-game always works; if no hand left goes around the bigger table, the remaining hands shrink to fit, or one more hand is added.
+- Top hand: the picker goes to 30 cards, above what one deck can deal. When the plan needs more than one deck, a short hint says so.
+- Trick count that doesn't add up, and bids that break the dealer's hook: a heads-up with "fix" and "keep" choices, never a block.
+- Still required: 2 players to start, and a bid and a trick count for every player, because the score can't be worked out without them.
+- Big tables: round breakdowns wrap onto lines of at most 5 players, the iPad scorepad scrolls sideways past 6, and the share card grows so everyone is on it.

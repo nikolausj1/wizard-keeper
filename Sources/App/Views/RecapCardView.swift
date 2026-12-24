@@ -63,20 +63,12 @@ struct RecapCardView: View {
     let data: RecapData
     @ObservedObject private var themeManager = ThemeManager.shared
 
-    /// Card canvas size in points. Render with `ImageRenderer.scale = 3` to
-    /// get a 1080×1755px export. Grew from the original 360×450 to make
-    /// room for the "Score Over Time" chart panel without crowding the
-    /// existing sections — this image gets texted to family, so every
-    /// section keeps its own breathing room.
-    static let cardSize = CGSize(width: 360, height: 585)
-
-    /// Standings rows beyond this are dropped — six rows is what the fixed
-    /// canvas height comfortably fits.
-    private static let maxRows = 6
-
-    private var visibleStandings: [RecapData.Row] {
-        Array(data.standings.prefix(Self.maxRows))
-    }
+    /// Card width in points; the shortest card is 585pt tall. Render with
+    /// `ImageRenderer.scale = 3` to get a 1080px-wide export. The height
+    /// grows with the content, so every player is on the card and nothing
+    /// is cut off, however many people played.
+    static let cardWidth: CGFloat = 360
+    private static let minCardHeight: CGFloat = 585
 
     var body: some View {
         VStack(spacing: 0) {
@@ -95,7 +87,9 @@ struct RecapCardView: View {
             footer
         }
         .padding(20)
-        .frame(width: Self.cardSize.width, height: Self.cardSize.height)
+        .frame(width: Self.cardWidth)
+        .frame(minHeight: Self.minCardHeight)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Color.paperBase)
         .environment(\.colorScheme, .light)
     }
@@ -105,7 +99,7 @@ struct RecapCardView: View {
             Text(AppGame.config.displayName.uppercased())
                 .font(.system(size: 11, weight: .bold))
                 .tracking(2)
-                .foregroundStyle(Color.feltGreen)
+                .foregroundStyle(Color.appTint)
 
             HStack(spacing: 6) {
                 Image(systemName: "star.fill")
@@ -114,14 +108,14 @@ struct RecapCardView: View {
                 Text(data.headline)
                     .font(.system(size: 26, weight: .heavy))
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.espressoInk)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
             }
 
             Text("\(data.dateText) \u{00B7} \(data.roundsText)")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.paperSecondary)
         }
     }
 
@@ -130,7 +124,7 @@ struct RecapCardView: View {
         // below without growing the fixed 360×450 canvas — see that
         // property's doc comment.
         VStack(spacing: 6) {
-            ForEach(visibleStandings) { row in
+            ForEach(data.standings) { row in
                 standingRow(row)
             }
         }
@@ -168,7 +162,11 @@ struct RecapCardView: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(row.isWinner ? Color.brassGold.opacity(0.12) : Color.cardSurface)
+                .fill(Color.cardSurface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(row.isWinner ? Color.brassGold.opacity(0.18) : Color.clear)
+                )
         )
     }
 
@@ -204,7 +202,7 @@ struct RecapCardView: View {
             ForEach(Array(data.storyLines.prefix(2).enumerated()), id: \.offset) { _, line in
                 Text(line)
                     .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.paperSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -214,7 +212,7 @@ struct RecapCardView: View {
     private var footer: some View {
         Text("Scored with \(AppGame.config.displayName)")
             .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.paperSecondary)
     }
 }
 
@@ -230,7 +228,11 @@ struct RecapCardView: View {
 private struct ScoreChartView: View {
     let series: [RecapData.Series]
 
-    private static let chartHeight: CGFloat = 150
+    /// 150pt, growing only when the end-of-line names need more room.
+    static func chartHeight(playerCount: Int) -> CGFloat {
+        max(150, CGFloat(playerCount) * minLabelGap + 10)
+    }
+    private var chartHeight: CGFloat { Self.chartHeight(playerCount: series.count) }
     private static let leftAxisWidth: CGFloat = 24
     private static let rightLabelWidth: CGFloat = 58
     private static let labelFontSize: CGFloat = 9
@@ -323,7 +325,7 @@ private struct ScoreChartView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 6) {
                 yAxisLabels
-                    .frame(width: Self.leftAxisWidth, height: Self.chartHeight)
+                    .frame(width: Self.leftAxisWidth, height: chartHeight)
                 GeometryReader { geo in
                     Canvas { context, size in
                         drawGridlines(context: context, size: size)
@@ -334,11 +336,11 @@ private struct ScoreChartView: View {
                             drawLine(entry, context: context, size: size)
                         }
                     }
-                    .frame(width: geo.size.width, height: Self.chartHeight)
+                    .frame(width: geo.size.width, height: chartHeight)
                 }
-                .frame(height: Self.chartHeight)
+                .frame(height: chartHeight)
                 endLabels
-                    .frame(width: Self.rightLabelWidth, height: Self.chartHeight)
+                    .frame(width: Self.rightLabelWidth, height: chartHeight)
             }
             xAxisLabels
                 .padding(.leading, Self.leftAxisWidth + 6)
@@ -414,9 +416,9 @@ private struct ScoreChartView: View {
         if let top = gridLines.last { values.append(top) }
         if let bottom = gridLines.first, bottom != gridLines.last { values.append(bottom) }
         if yRange.min < 0 && yRange.max > 0 && !values.contains(0) {
-            let zeroY = yPosition(0, height: Self.chartHeight)
+            let zeroY = yPosition(0, height: chartHeight)
             values.removeAll { value in
-                abs(clampedLabelY(yPosition(Int(value), height: Self.chartHeight)) - zeroY) < Self.minLabelGap
+                abs(clampedLabelY(yPosition(Int(value), height: chartHeight)) - zeroY) < Self.minLabelGap
             }
             values.append(0)
         }
@@ -426,10 +428,10 @@ private struct ScoreChartView: View {
                     .font(.system(size: Self.labelFontSize, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .fixedSize()
-                    .position(x: Self.leftAxisWidth - 14, y: clampedLabelY(yPosition(Int(value), height: Self.chartHeight)))
+                    .position(x: Self.leftAxisWidth - 14, y: clampedLabelY(yPosition(Int(value), height: chartHeight)))
             }
         }
-        .frame(width: Self.leftAxisWidth, height: Self.chartHeight, alignment: .topTrailing)
+        .frame(width: Self.leftAxisWidth, height: chartHeight, alignment: .topTrailing)
     }
 
     private var xAxisLabels: some View {
@@ -449,8 +451,8 @@ private struct ScoreChartView: View {
     /// decluttered so close final scores don't overlap.
     private var endLabels: some View {
         let entries = series.filter { $0.points.count > 1 }
-        let rawYs = entries.map { yPosition($0.points.last ?? 0, height: Self.chartHeight) }
-        let adjustedYs = declutter(rawYs, minGap: Self.minLabelGap, bounds: 5...(Self.chartHeight - 5))
+        let rawYs = entries.map { yPosition($0.points.last ?? 0, height: chartHeight) }
+        let adjustedYs = declutter(rawYs, minGap: Self.minLabelGap, bounds: 5...(chartHeight - 5))
 
         return ZStack(alignment: .topLeading) {
             ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
@@ -464,13 +466,13 @@ private struct ScoreChartView: View {
                     .position(x: (Self.rightLabelWidth - 6) / 2 + 3, y: adjustedYs[index])
             }
         }
-        .frame(width: Self.rightLabelWidth, height: Self.chartHeight, alignment: .topLeading)
+        .frame(width: Self.rightLabelWidth, height: chartHeight, alignment: .topLeading)
     }
 
     /// Keeps a y-axis label's vertical center from clipping past the top
     /// or bottom of the chart's own frame.
     private func clampedLabelY(_ y: CGFloat) -> CGFloat {
-        min(max(y, 6), Self.chartHeight - 6)
+        min(max(y, 6), chartHeight - 6)
     }
 
     /// Plot-area width mirrors `scoreChartSection`'s content width minus
@@ -591,8 +593,8 @@ enum RecapCardRenderer {
         )
     }
 
-    /// Renders a completed game's recap card to a `UIImage` at 1080×1806px
-    /// (360×602pt canvas @3x). Returns `nil` only if `ImageRenderer` fails
+    /// Renders a completed game's recap card to a `UIImage`, 1080px wide
+    /// (360pt @3x). Returns `nil` only if `ImageRenderer` fails
     /// to produce a `uiImage`, which in practice shouldn't happen for a
     /// pure-SwiftUI, opaque-background view like this one.
     @MainActor
@@ -630,5 +632,5 @@ enum RecapCardRenderer {
             "Lena's +160 in round 14 is the round of the game",
         ]
     ))
-    .previewLayout(.fixed(width: RecapCardView.cardSize.width, height: RecapCardView.cardSize.height))
+    .previewLayout(.fixed(width: 360, height: 585))
 }

@@ -75,17 +75,47 @@ extension Round {
     }
 }
 
+/// Evenly spaced per-player cells. Up to 6 players share one line; a bigger
+/// table wraps onto aligned lines of at most 5, so names and scores stay
+/// readable on an iPhone however many people play.
+struct PlayerCellRows<Cell: View>: View {
+    let participants: [Participant]
+    @ViewBuilder let cell: (Participant) -> Cell
+
+    private var perLine: Int {
+        let count = participants.count
+        guard count > 6 else { return max(count, 1) }
+        let lines = (count + 4) / 5
+        return (count + lines - 1) / lines
+    }
+
+    var body: some View {
+        let perLine = perLine
+        VStack(spacing: 10) {
+            ForEach(Array(stride(from: 0, to: participants.count, by: perLine)), id: \.self) { start in
+                HStack(spacing: participants.count == 6 ? 4 : 8) {
+                    ForEach(start..<(start + perLine), id: \.self) { index in
+                        Group {
+                            if participants.indices.contains(index) {
+                                cell(participants[index])
+                            } else {
+                                Color.clear.frame(height: 1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// One round's per-player bid/took/delta breakdown, laid out the same way
-/// as `GameDetailView`'s `RoundBreakdownRow` — an evenly spaced row of
-/// compact cells so 4-6 players fit an iPhone width.
+/// as `GameDetailView`'s `RoundBreakdownRow` (see `PlayerCellRows`).
 private struct RoundRow: View {
     let round: Round
     let participants: [Participant]
     @ObservedObject private var themeManager = ThemeManager.shared
-
-    private var cellSpacing: CGFloat {
-        participants.count >= 6 ? 4 : 8
-    }
 
     @ScaledMetric(relativeTo: .subheadline) private var roundLabelSize: CGFloat = 14
     @ScaledMetric(relativeTo: .subheadline) private var roundLabelWidth: CGFloat = 28
@@ -100,12 +130,7 @@ private struct RoundRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: roundLabelWidth, alignment: .leading)
 
-            HStack(spacing: cellSpacing) {
-                ForEach(participants, id: \.playerId) { participant in
-                    participantCell(for: participant)
-                        .frame(maxWidth: .infinity)
-                }
-            }
+            PlayerCellRows(participants: participants, cell: participantCell(for:))
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)

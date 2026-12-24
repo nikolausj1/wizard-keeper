@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Screen B: seat 3 to 6 players in a numbered order, pick the game
+/// Screen B: seat any number of players in a numbered order, pick the game
 /// format (top hand, and whether to end there or count back down), then
 /// create the `Game` and hand off to `GameView`. The dock under the list
 /// repeats the player and hand counts beside Start Game.
@@ -15,9 +15,12 @@ struct NewGameView: View {
     @State private var showFormat = false
     @State private var editMode: EditMode = .inactive
 
-    /// The chosen top hand, or `nil` for "as high as the deck allows",
-    /// which then follows the player count as seats are added or removed.
-    @State private var customPeak: Int?
+    /// The preferred top hand, or `nil` for "as high as the deck allows".
+    /// Either way it follows the deck as seats are added or removed.
+    @State private var preferredPeak: Int?
+    /// A top hand picked above what one deck can deal (the table is using
+    /// extra cards). Kept as chosen, with a hint.
+    @State private var beyondDeckPeak: Int?
     @State private var ending: GameFormatEnding = .stopAtTop
 
     @State private var createdGame: Game?
@@ -44,18 +47,19 @@ struct NewGameView: View {
     }
 
     private var hasLegalTable: Bool {
-        (WizardEngine.minPlayers...WizardEngine.maxPlayers).contains(selectedPlayerIDs.count)
+        selectedPlayerIDs.count >= WizardEngine.minPlayers
     }
 
-    /// The most cards each player can be dealt at this table size (60 ÷
-    /// players for Wizard). `nil` outside the legal player range.
+    /// The most cards one deck can deal each player at this table size (60 ÷
+    /// players for Wizard, never below 1). `nil` until enough are seated.
     private var maxPeak: Int? {
         AppGame.config.schedule(selectedPlayerIDs.count, false).max()
     }
 
     private var peak: Int? {
         guard let maxPeak else { return nil }
-        return min(max(customPeak ?? maxPeak, 1), maxPeak)
+        if let beyondDeckPeak, beyondDeckPeak > maxPeak { return beyondDeckPeak }
+        return min(max(preferredPeak ?? maxPeak, 1), maxPeak)
     }
 
     /// Cards per hand for the game as currently set up.
@@ -72,7 +76,7 @@ struct NewGameView: View {
 
     /// "1 card up to 15 cards" / "1 card up to 13, then back down to 1".
     private var formatSummary: String {
-        guard let peak else { return String(localized: "Seat 3 to 6 players to set the hands.") }
+        guard let peak else { return String(localized: "Seat at least 2 players to set the hands.") }
         switch ending {
         case .stopAtTop:
             return String(localized: "1 card up to \(Count.cards(peak))")
@@ -95,7 +99,7 @@ struct NewGameView: View {
 
             Section {
                 if selectedPlayerIDs.isEmpty {
-                    Text("Add 3 to 6 players to seat them for this game.")
+                    Text("Add players to seat them for this game.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .listRowBackground(Color.cardSurface)
@@ -196,7 +200,7 @@ struct NewGameView: View {
                 .listRowBackground(Color.cardSurface)
                 .accessibilityIdentifier("addPlayer")
             } footer: {
-                if !players.isEmpty && unseatedPlayers.isEmpty && selectedPlayerIDs.count < WizardEngine.maxPlayers {
+                if !players.isEmpty && unseatedPlayers.isEmpty {
                     Text("Everyone saved is seated.")
                         .foregroundStyle(Color.paperSecondary)
                 }
@@ -230,6 +234,11 @@ struct NewGameView: View {
             } header: {
                 Text("Game Format")
                     .foregroundStyle(Color.paperSecondary)
+            } footer: {
+                if let peak, let hint = DeckHint.text(players: selectedPlayerIDs.count, peak: peak) {
+                    Text(hint)
+                        .foregroundStyle(Color.paperSecondary)
+                }
             }
         }
         .listStyle(.insetGrouped)
@@ -244,7 +253,7 @@ struct NewGameView: View {
                     if let deals, hasLegalTable {
                         Text(Count.players(selectedPlayerIDs.count) + " · " + Count.hands(deals.count))
                     } else {
-                        Text("Seat 3 to 6 players to start.")
+                        Text("Seat at least 2 players to start.")
                     }
                 }
                 .font(.system(size: metaSize, weight: .semibold))
@@ -263,8 +272,6 @@ struct NewGameView: View {
             AddPlayerSheet(existingNames: players.map(\.name), nextColorId: nextColorId) { name, colorId in
                 let player = Player(name: name, colorId: colorId)
                 modelContext.insert(player)
-                // Seat the new player if there's room; otherwise they stay
-                // in Saved Players (table is already full at 6).
                 seat(player)
             }
         }
@@ -272,10 +279,13 @@ struct NewGameView: View {
             if let maxPeak {
                 NewGameFormatSheet(
                     peak: Binding(
-                        get: { min(customPeak ?? maxPeak, maxPeak) },
-                        // Picking the very top means "full length": keep
-                        // following the deck if the table size changes.
-                        set: { customPeak = $0 >= maxPeak ? nil : $0 }
+                        get: { peak ?? maxPeak },
+                        // Picking the deck's own top means "full length":
+                        // keep following the deck if the table size changes.
+                        set: { choice in
+                            beyondDeckPeak = choice > maxPeak ? choice : nil
+                            preferredPeak = choice >= maxPeak ? nil : choice
+                        }
                     ),
                     ending: $ending,
                     maxPeak: maxPeak,
@@ -306,7 +316,7 @@ struct NewGameView: View {
         guard let settings = try? AppSettings.fetchOrCreate(in: modelContext) else { return }
         upAndDownSchedule = settings.upAndDownSchedule
         if !settings.useFullLength {
-            customPeak = settings.customRoundCount ?? 10
+            preferredPeak = settings.customRoundCount ?? 10
         }
         // Wizard's schedule only climbs; Oh Hell's default climbs and
         // comes back down unless the house plays up-only.
@@ -321,8 +331,7 @@ struct NewGameView: View {
     }
 
     private func seat(_ player: Player) {
-        guard selectedPlayerIDs.count < WizardEngine.maxPlayers,
-              !selectedPlayerIDs.contains(player.id) else { return }
+        guard !selectedPlayerIDs.contains(player.id) else { return }
         withAnimation {
             selectedPlayerIDs.append(player.id)
         }

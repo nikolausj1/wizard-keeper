@@ -1,9 +1,9 @@
 ---
 title: App Store Listing
 created: 2026-12-10
-modified: 2026-12-11
-version: 1.15
-author: Claude Sonnet 5.5 (claude-sonnet-5-5)
+modified: 2026-12-24
+version: 1.17
+author: Claude Opus 5.6 (claude-opus-5-6)
 tags:
 ---
 
@@ -26,27 +26,27 @@ The promotional text was changed on 2026-12-11, before submission, because "Real
 ### Keywords
 
 ```
-sheet,pad,card,game,tracker,trick,bid,wizzard,scoreboard,scorepad,scorecard,counter,score,keeper
+sheet,pad,card,game,nikolaus,trick,bid,wizzard,scoreboard,scorepad,scorecard,counter,score,keeper
 ```
 
-Characters (including commas): 96 of 100. "score" and "keeper" were added when the name became `Wizard Scorekeeper`, because "keeper" is no longer in the name and searches for "score keeper" as two words need both; "dealer" and "announcer" made room.
+Characters (including commas): 97 of 100. On 2026-12-24 the live English description and keywords were found to differ from this document ("nikolaus" in place of "tracker", "Wizard Scorekeeper" as the name, the in-laws line, "German coming soon"). They were kept, and this document now matches the live text. "score" and "keeper" were added when the name became `Wizard Scorekeeper`, because "keeper" is no longer in the name and searches for "score keeper" as two words need both; "dealer" and "announcer" made room.
 
 ### Description
 
-Characters: 2578 of 4000. Paste exactly as shown.
+Characters: 2726 of 4000. Paste exactly as shown.
 
 ```
-Wizard Keeper is the score pad for the trick-taking card game Wizard, played with real cards. It comes with an Australian announcer who calls the standings out loud after every round and takes the mickey out of the whole table.
+Wizard Scorekeeper is the digital score pad for the trick-taking card game Wizard. It comes with an Australian announcer who calls the standings out loud after every round and takes the mickey out of the whole table.
 
 THE ANNOUNCER
 After each round, a pre-recorded Aussie voice reads out the scoreboard and has a go at whoever deserves it: straight play-by-play, dry banter and the odd roast. He has more than 300 lines, so he rarely repeats himself. Want him ruder? Turn on Cheeky in Settings.
-He calls your players by name: more than 900 first names are recorded, German ones and a few Aussie nicknames included. If a name is not in the pack, he calls the score without it. He only speaks when you tap the commentary button, so the table stays quiet until you want him. The announcer speaks English in every language version of the app.
+He calls your players by name: more than 900 first names are recorded, German ones and a few Aussie nicknames included. If a name is not in the pack, he calls the score without it. He only speaks when you tap the commentary button, so the table stays quiet until you want him. The announcer speaks English in every language version of the app (German coming soon)
 
 THE FINAL WORD
 When the game ends, Hear the Final Word plays a wrap-up broadcast of how it went. Share the Call exports a broadcast as a short vertical video, and there is a shareable recap image of the final standings too.
 
 SCORING THAT KEEPS UP
-- 3 to 6 players
+- 2 players or more, with no upper limit. A table of 10 is fine
 - Enter each player's bid, then the tricks they took. The app does the maths: hit your bid for 20 points plus 10 per trick, miss it and lose 10 per trick over or under
 - A live scoreboard with a running story under each name, like "Has led for 4 straight rounds", "Missed 3 in a row" or "30 pts behind leader"
 - Tells you how many cards to deal each hand and who deals
@@ -71,19 +71,22 @@ No account, no ads, no tracking, no analytics. Works offline, and all data stays
 
 Note: the announcer roasts the players and uses mild language. The Cheeky setting adds ruder lines.
 
-Wizard Keeper is an independent app. It is not affiliated with, endorsed by, or sponsored by the publishers or trademark owners of the Wizard card game.
+Wizard Scorekeeper is an independent app. It is not affiliated with, endorsed by, or sponsored by the publishers or trademark owners of the Wizard card game.
+
+Made by Justin Nikolaus to make scoring easier when he plays cards with his in-laws. 
 ```
 
-### What's New (version 1.0)
+### What's New (version 1.1)
 
 ```
-Version 1.0: the first release.
+Bigger tables, fewer limits.
 
-- Scorekeeping for Wizard with 3 to 6 players
-- An Australian announcer who calls every round, with a Cheeky switch for ruder lines
-- Hear the Final Word and Share the Call
-- Game format changes mid-game, history and player profiles
-- Card Table and Dark looks, iPhone and iPad
+- Play with as many people as you like. The old limit of 6 players is gone
+- Players can join at any point in a game
+- Set the top hand as high as 30 cards. If one deck isn't enough, the app tells you to shuffle in another
+- Tricks don't add up? You get a heads-up and can score the round anyway
+- The scoreboard, the iPad score sheet and the results image now fit big tables
+- Fixed: long standings were cut off on the results image, and some of its text was hard to read
 ```
 
 ### Screenshot captions
@@ -126,7 +129,7 @@ Characters (including commas): 91 of 100 (93 bytes, in case the field counts the
 
 ### Description
 
-Characters: 2964 of 4000. Paste exactly as shown.
+Characters: 3015 of 4000. Paste exactly as shown.
 
 ```
 Wizard Keeper ist der Punkteblock für das Stichspiel Wizard, gespielt mit echten Karten. Dazu gibt es einen australischen Kommentator, der nach jeder Runde den Spielstand laut durchgibt und dabei den ganzen Tisch aufzieht.
@@ -139,7 +142,7 @@ DAS SCHLUSSWORT
 Am Spielende fasst "Schlusswort hören" die Partie zusammen. Mit "Kommentar teilen" exportierst du einen Kommentar als kurzes Hochformat-Video. Außerdem gibt es ein Bild mit dem Endstand zum Teilen.
 
 PUNKTE, DIE MITHALTEN
-- 3 bis 6 Spieler
+- Ab 2 Spielern, ohne Obergrenze. Auch 10 am Tisch sind kein Problem
 - Trag für jeden Spieler die Ansage ein, danach die gemachten Stiche. Die App rechnet: Ansage getroffen gibt 20 Punkte plus 10 pro Stich, verfehlt kostet 10 Punkte pro Stich Abweichung (zu viel oder zu wenig)
 - Der Spielstand mit einer kleinen Geschichte unter jedem Namen, zum Beispiel "Führt seit 4 Runden", "3 Mal in Folge daneben" oder "30 Pkt. Rückstand"
 - Sagt dir, wie viele Karten pro Runde ausgeteilt werden und wer gibt
@@ -167,16 +170,17 @@ Hinweis: Der Kommentator zieht die Spieler auf und verwendet dabei auch derbe Sp
 Wizard Keeper ist eine unabhängige App. Sie steht in keiner Verbindung zu den Verlagen oder Markeninhabern des Kartenspiels Wizard und wird von ihnen weder unterstützt noch gesponsert.
 ```
 
-### What's New (version 1.0)
+### What's New (version 1.1)
 
 ```
-Version 1.0: die erste Veröffentlichung.
+Größere Runden, weniger Grenzen.
 
-- Punkte zählen für Wizard mit 3 bis 6 Spielern
-- Ein australischer Kommentator für jede Runde, mit dem Schalter "Frech" für derbere Sprüche
-- Schlusswort hören und Kommentar teilen
-- Spielformat mitten im Spiel ändern, Verlauf und Spielerprofile
-- Die Farbschemata Kartentisch und Dunkel, iPhone und iPad
+- Spielt mit so vielen Leuten, wie ihr wollt. Die Grenze von 6 Spielern ist weg
+- Spieler können jederzeit ins laufende Spiel einsteigen
+- Die höchste Kartenzahl geht jetzt bis 30. Reicht ein Deck nicht, sagt dir die App, dass du ein weiteres dazumischen sollst
+- Die Stiche gehen nicht auf? Du bekommst einen Hinweis und kannst die Runde trotzdem werten
+- Spielstand, iPad-Block und das Bild mit dem Endstand passen jetzt auch für große Runden
+- Behoben: Lange Endstände waren auf dem Bild abgeschnitten, und manche Texte waren schwer lesbar
 ```
 
 ### Screenshot captions
@@ -281,7 +285,7 @@ Entered on 2026-12-10 and read back afterwards. After the version 1.9 rewrite, b
 - Screenshots: uploaded on 2026-12-11 through the API from `_review/app-store/`, in the storyboard order above, after the round 2 screen changes. Apple processed all 20 with no errors, and the version page shows them; the iPhone set also fills the smaller iPhone sizes. The iPhone Duo slot is empty (optional), as are app previews and the new product page header image.
 - Not filled in, on purpose: App Accessibility (optional labels on the product page that claim support for VoiceOver, larger text and so on; only claim what has been tested).
 - Left at Apple's defaults: the app is offered on Apple silicon Macs (the box is ticked by default), and the Apple Vision Pro option below it was not changed either. Neither platform has been tested.
-- "What's New" is not shown for a first version, so that text waits for the first update.
+- "What's New" is not shown for a first version, so its first use is version 1.1. The 1.1 texts and the changed player-count line in both descriptions were entered on 2026-12-24 and read back identical; version 1.1 (2) was submitted for review the same day.
 
 ## Open questions for the owner
 
